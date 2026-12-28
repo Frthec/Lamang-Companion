@@ -1,0 +1,3 @@
+# AR15 MOE Stock (FDE)
+
+#REDIRECT AR15 MOE Stock

@@ -1,0 +1,15 @@
+# Steyr AUG 5.56x45mm 10-Round Magazine
+
+**Steyr AUG 5.56x45mm 10-Round Magazine** (AUG Mag) est un chargeur dans *Gray Zone Warfare*.
+
+## Description
+Un magazine en polymère 10 tours en chambre de 5,56x45mm pour l'AUG Steyr. Sa conception compacte minimise la longueur hors tout.
+
+## Accessoires compatibles
+
+Compatibility=
+**Compatibility**
+
+Steyr AUG
+A.O.G. A3
+Steyr AUG A3 (Tempête des déserts)

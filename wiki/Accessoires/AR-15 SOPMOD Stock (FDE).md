@@ -1,0 +1,3 @@
+# AR-15 SOPMOD Stock (FDE)
+
+#REDIRECT AR-15 SOPMOD Stock

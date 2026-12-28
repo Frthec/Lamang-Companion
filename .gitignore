@@ -1,3 +1,17 @@
+# Dépendances et fichiers de build
 node_modules/
 dist/
 release/
+
+# Sauvegardes personnelles (progression locale)
+todo.json
+hideout.json
+wiki/todo.json
+wiki/hideout.json
+config.json
+
+# Fichiers système / éditeurs
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

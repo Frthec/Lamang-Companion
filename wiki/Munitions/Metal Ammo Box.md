@@ -1,0 +1,12 @@
+# Metal Ammo Box
+
+![5x4 Inventory.png](../images/5x4%20Inventory.png)
+
+![Metal Ammo Box inspect.png](../images/Metal%20Ammo%20Box%20inspect.png)
+
+**Metal Ammo Box** (Ammo) est un conteneur dans *Gray Zone Warfare*.
+
+## Description
+Une boîte pour le stockage des munitions.
+
+## Agencement

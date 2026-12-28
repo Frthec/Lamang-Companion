@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, PlusCircle, Link2, FolderOpen, ArrowLeft } from "lucide-react";
+import { BookOpen, PlusCircle, Link2, ArrowLeft } from "lucide-react";
 import type { WikiEntryMeta, CharacterProfile } from "../types";
 import { markdownToHtml } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
@@ -9,7 +9,6 @@ interface WikiTabProps {
   selectedPath: string | null;
   onSelectEntry: (entry: WikiEntryMeta) => void;
   onAddEntryToTodo: (entry: WikiEntryMeta) => void;
-  onPickWikiDir: () => void;
   wikiPath: string;
   activeChar: CharacterProfile;
 }
@@ -19,7 +18,6 @@ export function WikiTab({
   selectedPath,
   onSelectEntry,
   onAddEntryToTodo,
-  onPickWikiDir,
   wikiPath,
   activeChar,
 }: WikiTabProps) {
@@ -158,14 +156,10 @@ export function WikiTab({
     return (
       <div className="content-pane" style={{ textAlign: "center", paddingTop: 90 }}>
         <BookOpen size={44} color="#f59e0b" />
-        <h2>Sélectionne ton dossier Wiki Gray Zone Warfare</h2>
-        <p style={{ color: "var(--muted)", marginBottom: 20 }}>
-          Choisis le dossier racine contenant tes fiches Markdown, tes images,{" "}
-          <code>todo.json</code> et <code>hideout.json</code>.
+        <h2>Wiki intégré introuvable</h2>
+        <p style={{ color: "var(--muted)" }}>
+          Ajoute tes fiches Markdown dans le dossier <code>wiki/</code> du projet puis relance l'application.
         </p>
-        <button className="btn btn-accent" onClick={onPickWikiDir}>
-          <FolderOpen size={15} /> Choisir le dossier du wiki
-        </button>
       </div>
     );
   }

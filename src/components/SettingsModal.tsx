@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X, RotateCcw, Keyboard, FolderOpen, CheckCircle2, AlertTriangle, Copy, Users, Plus, Trash2, RefreshCw, Download, ExternalLink } from "lucide-react";
+import { X, RotateCcw, Keyboard, CheckCircle2, AlertTriangle, Copy, Users, Plus, Trash2, RefreshCw, Download, ExternalLink } from "lucide-react";
 import { DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type DisplayInfo, type TodoMode, type UpdateState } from "../types";
 import { eventToShortcutString } from "../utils/shortcuts";
 
@@ -9,7 +9,6 @@ interface SettingsModalProps {
   onUpdateShortcuts: (next: AppShortcuts) => Promise<void>;
   onUpdateSpotlightDisplay: (displayId: string) => Promise<void>;
   onUpdateCharacters: (characters: CharacterProfile[], activeId?: string) => Promise<void>;
-  onPickWikiDir: () => void;
   onClose: () => void;
   notify: (msg: string) => void;
 }
@@ -69,7 +68,6 @@ export function SettingsModal({
   onUpdateShortcuts,
   onUpdateSpotlightDisplay,
   onUpdateCharacters,
-  onPickWikiDir,
   onClose,
   notify,
 }: SettingsModalProps) {
@@ -204,20 +202,6 @@ export function SettingsModal({
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="card" style={{ marginBottom: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>Dossier du Wiki local</div>
-                <div className="list-item-sub" style={{ marginTop: 2 }}>
-                  {config.wikiPath || "Aucun dossier sélectionné"}
-                </div>
-              </div>
-              <button className="btn btn-sm" onClick={onPickWikiDir}>
-                <FolderOpen size={13} /> Changer
-              </button>
-            </div>
           </div>
 
           <div className="card" style={{ marginBottom: 14 }}>

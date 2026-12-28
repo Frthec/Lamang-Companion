@@ -1,0 +1,3 @@
+# CRC 1U020A Handguard (FDE)
+
+#REDIRECT CRC 1U020A Handguard

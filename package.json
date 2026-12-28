@@ -78,6 +78,18 @@
         "owner": "Frthec",
         "repo": "gzw-wiki-fr"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "wiki",
+        "to": "wiki",
+        "filter": [
+          "**/*",
+          "!todo.json",
+          "!hideout.json",
+          "!config.json"
+        ]
+      }
     ]
   },
   "repository": {

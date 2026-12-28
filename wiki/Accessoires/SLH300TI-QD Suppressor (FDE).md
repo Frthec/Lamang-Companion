@@ -1,0 +1,3 @@
+# SLH300TI-QD Suppressor (FDE)
+
+#REDIRECT SLH300TI-QD Suppressor

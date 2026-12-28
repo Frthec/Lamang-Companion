@@ -1,0 +1,3 @@
+# AK GAkP Grip (FDE)
+
+#REDIRECT AK GAkP Grip

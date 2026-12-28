@@ -1,0 +1,3 @@
+# CRC 1U004B Handguard (FDE)
+
+#REDIRECT CRC 1U004B Handguard

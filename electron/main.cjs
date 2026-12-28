@@ -51,6 +51,39 @@ function getConfigPath() {
   return path.join(app.getPath("userData"), "config.json");
 }
 
+function getBundledWikiPath() {
+  const candidate = app.isPackaged
+    ? path.join(process.resourcesPath, "wiki")
+    : path.join(__dirname, "..", "wiki");
+  try {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+      return candidate;
+    }
+  } catch {
+    // ignore
+  }
+  return "";
+}
+
+function isBundledWikiPath(p) {
+  if (!p) return false;
+  const resolved = path.resolve(p);
+  const bundled = getBundledWikiPath();
+  if (!bundled) return false;
+  const normBundled = path.resolve(bundled);
+  return resolved === normBundled || resolved.startsWith(normBundled + path.sep);
+}
+
+function getDataFilePath(wikiPath, filename) {
+  const root = resolveHome(wikiPath || loadConfig().wikiPath);
+  if (root && !isBundledWikiPath(root) && fs.existsSync(root)) {
+    return path.join(root, filename);
+  }
+  const userDataDir = app.getPath("userData");
+  fs.mkdirSync(userDataDir, { recursive: true });
+  return path.join(userDataDir, filename);
+}
+
 function loadConfig() {
   const defaultShortcuts = {
     spotlightGlobal: "Alt+Space",
@@ -78,7 +111,7 @@ function loadConfig() {
   };
   try {
     const p = getConfigPath();
-    if (!fs.existsSync(p)) return defaults;
+    if (!fs.existsSync(p)) return { ...defaults, wikiPath: getBundledWikiPath() };
     const raw = JSON.parse(fs.readFileSync(p, "utf-8"));
     const mergedShortcuts = {
       ...defaultShortcuts,
@@ -94,16 +127,19 @@ function loadConfig() {
     const activeCharacterId = characters.some((c) => c.id === raw.activeCharacterId)
       ? raw.activeCharacterId
       : characters[0].id;
+    const rawWiki = typeof raw.wikiPath === "string" ? resolveHome(raw.wikiPath) : "";
+    const wikiPath = rawWiki && fs.existsSync(rawWiki) ? rawWiki : getBundledWikiPath();
     return {
       ...defaults,
       ...raw,
+      wikiPath,
       spotlightShortcut: mergedShortcuts.spotlightGlobal,
       shortcuts: mergedShortcuts,
       characters,
       activeCharacterId,
     };
   } catch {
-    return defaults;
+    return { ...defaults, wikiPath: getBundledWikiPath() };
   }
 }
 
@@ -586,9 +622,7 @@ if (!gotLock) {
     });
 
     ipcMain.handle("todos:load", (_e, wikiPath) => {
-      const root = resolveHome(wikiPath || loadConfig().wikiPath);
-      if (!root) return [];
-      const p = path.join(root, TODO_FILENAME);
+      const p = getDataFilePath(wikiPath, TODO_FILENAME);
       try {
         if (!fs.existsSync(p)) return [];
         const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
@@ -599,18 +633,14 @@ if (!gotLock) {
     });
 
     ipcMain.handle("todos:save", (_e, wikiPath, items) => {
-      const root = resolveHome(wikiPath || loadConfig().wikiPath);
-      if (!root) return false;
-      const p = path.join(root, TODO_FILENAME);
+      const p = getDataFilePath(wikiPath, TODO_FILENAME);
       fs.writeFileSync(p, JSON.stringify(items, null, 2), "utf-8");
       broadcastState("todos:updated", items);
       return true;
     });
 
     ipcMain.handle("hideout:load", (_e, wikiPath) => {
-      const root = resolveHome(wikiPath || loadConfig().wikiPath);
-      if (!root) return null;
-      const p = path.join(root, HIDEOUT_FILENAME);
+      const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
       try {
         if (!fs.existsSync(p)) return null;
         return JSON.parse(fs.readFileSync(p, "utf-8"));
@@ -620,9 +650,7 @@ if (!gotLock) {
     });
 
     ipcMain.handle("hideout:save", (_e, wikiPath, state) => {
-      const root = resolveHome(wikiPath || loadConfig().wikiPath);
-      if (!root) return false;
-      const p = path.join(root, HIDEOUT_FILENAME);
+      const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
       fs.writeFileSync(p, JSON.stringify(state, null, 2), "utf-8");
       broadcastState("hideout:updated", state);
       return true;

@@ -1,0 +1,3 @@
+# JULIET4 4X Magnifier (FDE)
+
+#REDIRECT JULIET4 4X Magnifier

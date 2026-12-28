@@ -1,0 +1,3 @@
+# AK CRC 5002 Stock (FDE)
+
+#REDIRECT AK CRC 5002 Stock

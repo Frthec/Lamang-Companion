@@ -1,0 +1,3 @@
+# AK-74N (FDE)
+
+#REDIRECT AK-74N

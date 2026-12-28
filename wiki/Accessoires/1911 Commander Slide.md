@@ -1,0 +1,32 @@
+# 1911 Commander Slide
+
+![1911 Commander Slide inspect.png](../images/1911%20Commander%20Slide%20inspect.png)
+
+**1911 Commander Slide** (1911 Com Slide) est une glissière dans *Gray Zone Warfare*.
+
+## Description
+La Fusion Armes à feu 1911 Commander Carry Slide est un composant de précision usiné par CNC conçu pour les pistolets de style 1911. Il est fabriqué à partir d'acier durable 4140 bar-stock et traité thermiquement pour une résistance accrue, avec des serrations arrière robustes de style combat et des coupes standard en queue de colombe pour les visées avant et arrière, en tenant compte d'une variété d'options de vision.
+
+## Accessoires compatibles
+
+Compatibility=
+**Compatibility**
+
+Colt 1911 Commander
+Le Colt de Viper 1911 Commandant
+Colt de Grin 1911 Commandant
+
+|-|Muzzle Device=
+**Muzzle Device**
+
+Colt 1911 frein à museau
+
+|-|Iron Sight=
+**Iron Sight**
+
+Colt 1911 Commandant Vue de front
+Le Colt de Viper 1911 Commandant Front Sight
+Le Colt de Grin 1911 Commandant Front Sight
+Colt 1911 Commandant Vue arrière
+Le Colt de Viper 1911 Commandant Vue arrière
+Colt de Grin 1911 Commandant Vue arrière

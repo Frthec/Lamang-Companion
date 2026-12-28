@@ -1,0 +1,3 @@
+# Valuables
+
+#redirect Loot#Valuables

@@ -5,7 +5,6 @@ import {
   CheckSquare,
   Map as MapIcon,
   Search,
-  FolderOpen,
   Crosshair,
   Settings,
   Download,
@@ -443,14 +442,6 @@ function MainCompanionApp() {
           </button>
 
           <button
-            className="btn"
-            title={config.wikiPath || "Choisir le dossier du wiki"}
-            onClick={handlePickWikiDir}
-          >
-            <FolderOpen size={14} /> Wiki
-          </button>
-
-          <button
             className={`btn ${
               updateState.status === "downloaded"
                 ? "btn-green"
@@ -515,7 +506,6 @@ function MainCompanionApp() {
             selectedPath={selectedWikiPath}
             onSelectEntry={(e) => setSelectedWikiPath(e.relativePath)}
             onAddEntryToTodo={handleAddWikiEntryToTodo}
-            onPickWikiDir={handlePickWikiDir}
             wikiPath={config.wikiPath}
             activeChar={activeChar}
           />
@@ -568,7 +558,6 @@ function MainCompanionApp() {
           onUpdateShortcuts={handleUpdateShortcuts}
           onUpdateSpotlightDisplay={handleUpdateSpotlightDisplay}
           onUpdateCharacters={handleUpdateCharacters}
-          onPickWikiDir={handlePickWikiDir}
           onClose={() => setSettingsOpen(false)}
           notify={notify}
         />

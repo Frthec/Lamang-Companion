@@ -1,0 +1,3 @@
+# SOCOM762 RC2 Suppressor (FDE)
+
+#REDIRECT SOCOM762 RC2 Suppressor

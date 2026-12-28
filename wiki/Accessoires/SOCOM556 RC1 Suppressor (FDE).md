@@ -1,0 +1,3 @@
+# SOCOM556 RC1 Suppressor (FDE)
+
+#REDIRECT SOCOM556 RC1 Suppressor
