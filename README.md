@@ -12,14 +12,6 @@ Application de bureau pour **Gray Zone Warfare**, avec **Spotlight flottant** en
 
 Prérequis : **Node.js 20+**
 
-```bash
-cd gzw-companion
-npm install
-npm run dev
-```
-
-Au premier lancement, clique sur **Wiki** (en haut à droite) pour sélectionner ton dossier racine contenant tes fichiers Markdown, `todo.json` et `hideout.json`.
-
 ## Raccourci Spotlight sur Linux Wayland
 
 Si `Alt + Espace` est intercepté par ton environnement Wayland (KDE, GNOME, Hyprland), crée un raccourci système personnalisé qui exécute :
