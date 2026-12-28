@@ -9,6 +9,7 @@ import {
   Crosshair,
   Settings,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type MainTab, type TodoItem, type UpdateState, type WikiEntryMeta } from "./types";
 import {
@@ -449,28 +450,53 @@ function MainCompanionApp() {
             <FolderOpen size={14} /> Wiki
           </button>
 
-          {(updateState.status === "available" || updateState.status === "downloaded") && (
-            <button
-              className={`btn btn-sm ${updateState.status === "downloaded" ? "btn-green" : "btn-accent"}`}
-              title={
-                updateState.status === "downloaded"
-                  ? "Mise à jour téléchargée — cliquer pour redémarrer et installer"
-                  : `Nouvelle version v${updateState.latestVersion || ""} disponible`
+          <button
+            className={`btn ${
+              updateState.status === "downloaded"
+                ? "btn-green"
+                : updateState.status === "available" || updateState.status === "downloading"
+                  ? "btn-accent"
+                  : ""
+            }`}
+            disabled={updateState.status === "checking" || updateState.status === "downloading"}
+            title={
+              updateState.status === "downloaded"
+                ? "Mise à jour téléchargée — cliquer pour redémarrer et installer"
+                : updateState.status === "available"
+                  ? `Nouvelle version v${updateState.latestVersion || ""} disponible — cliquer pour télécharger`
+                  : updateState.status === "downloading"
+                    ? `Téléchargement en cours (${updateState.progress || 0} %)`
+                    : `Vérifier les mises à jour sur GitHub (v${updateState.currentVersion})`
+            }
+            onClick={async () => {
+              if (updateState.status === "downloaded") {
+                window.gzw.installUpdate();
+              } else if (updateState.status === "available") {
+                setSettingsOpen(true);
+              } else {
+                notify("Vérification des mises à jour...");
+                const res = await window.gzw.checkForUpdates();
+                if (res?.message) notify(res.message);
               }
-              onClick={() => {
-                if (updateState.status === "downloaded") {
-                  window.gzw.installUpdate();
-                } else {
-                  setSettingsOpen(true);
-                }
-              }}
-            >
-              <Download size={13} />
-              {updateState.status === "downloaded"
-                ? "Installer MAJ"
-                : `v${updateState.latestVersion || "MAJ"}`}
-            </button>
-          )}
+            }}
+          >
+            {updateState.status === "available" ||
+            updateState.status === "downloaded" ||
+            updateState.status === "downloading" ? (
+              <Download size={14} />
+            ) : (
+              <RefreshCw size={14} />
+            )}
+            {updateState.status === "checking"
+              ? "Vérif..."
+              : updateState.status === "downloading"
+                ? `${updateState.progress || 0}%`
+                : updateState.status === "downloaded"
+                  ? "Installer MAJ"
+                  : updateState.status === "available"
+                    ? `MAJ v${updateState.latestVersion || ""}`
+                    : "MAJ"}
+          </button>
 
           <button
             className="btn"
