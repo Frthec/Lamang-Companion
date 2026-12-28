@@ -43,12 +43,13 @@ export function searchWikiEntries(
   entries: WikiEntryMeta[],
   rawQuery: string,
   category = "ALL",
-  limit = 300,
+  limit?: number,
 ): WikiEntryMeta[] {
   const q = rawQuery.trim();
   const base =
     category === "ALL" ? entries : entries.filter((e) => e.category === category);
-  if (!q) return base.slice(0, limit);
+  const hasLimit = typeof limit === "number" && Number.isFinite(limit);
+  if (!q) return hasLimit ? base.slice(0, limit) : base;
 
   const scored: { entry: WikiEntryMeta; score: number }[] = [];
   for (const entry of base) {
@@ -60,5 +61,6 @@ export function searchWikiEntries(
       b.score - a.score ||
       a.entry.name.localeCompare(b.entry.name, "fr", { sensitivity: "base" }),
   );
-  return scored.slice(0, limit).map((s) => s.entry);
+  const result = hasLimit ? scored.slice(0, limit) : scored;
+  return result.map((s) => s.entry);
 }
