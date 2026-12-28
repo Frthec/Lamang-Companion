@@ -39,11 +39,12 @@
       "electron/**/*"
     ],
     "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Game"
-    },
+  "target": [
+    "AppImage"
+   ],
+    "category": "Game",
+    "artifactName": "GZW-Companion.AppImage"
+   }
     "win": {
       "target": [
         {
