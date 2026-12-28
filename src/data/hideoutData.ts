@@ -149,7 +149,10 @@ export const HIDEOUT_ITEM_EN_TO_FR: Record<string, string> = {
   "stainless steel sheet": "Tôle en acier inoxydable",
   "steel": "Acier",
   "tooling coolant": "Liquide de refroidissement d'usinage",
-  "toolset": "Boîte à outils",
+  "toolset": "Sacoche à outils",
+  "boîte à outils": "Sacoche à outils",
+  "boite a outils": "Sacoche à outils",
+  "set d'outils": "Sacoche à outils",
   "vapor lamp": "Lampe à vapeur",
   "water pump": "Pompe à eau",
   "wood": "Bois",
@@ -544,7 +547,7 @@ export const HIDEOUT_STATIONS: HideoutStationDef[] = [
         requirements: [
           { item: "Fer à souder", enName: "Soldering Iron", qty: 1 },
           { item: "Multimètre", enName: "Multimeter", qty: 1 },
-          { item: "Boîte à outils", enName: "Toolset", qty: 1 },
+          { item: "Sacoche à outils", enName: "Toolset", qty: 1 },
           { item: "Bloc d'alimentation", enName: "Power Supply", qty: 1 },
           { item: "Bois", enName: "Wood", qty: 1 },
         ],
@@ -588,7 +591,7 @@ export const HIDEOUT_STATIONS: HideoutStationDef[] = [
         requirements: [
           { item: "Bois", enName: "Wood", qty: 1 },
           { item: "Acier", enName: "Steel", qty: 1 },
-          { item: "Boîte à outils", enName: "Toolset", qty: 1 },
+          { item: "Sacoche à outils", enName: "Toolset", qty: 1 },
         ],
       },
       {
