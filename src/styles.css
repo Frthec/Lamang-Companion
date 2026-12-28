@@ -312,6 +312,22 @@ body.spotlight-body #root {
   text-overflow: ellipsis;
 }
 
+.list-item.virtual-item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 54px;
+  margin-bottom: 0;
+  justify-content: center;
+}
+
+.list-item.virtual-item .list-item-title span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
 .content-pane {
   flex: 1;
   overflow-y: auto;
