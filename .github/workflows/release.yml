@@ -1,0 +1,65 @@
+name: Release GZW Companion (Linux & Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect app directory
+        id: appdir
+        shell: bash
+        run: |
+          if [ -f "package.json" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [ -f "gzw-companion/package.json" ]; then
+            echo "dir=gzw-companion" >> "$GITHUB_OUTPUT"
+          else
+            echo "Impossible de trouver package.json à la racine ou dans gzw-companion/"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        run: npm install
+
+      - name: Build web bundle (Vite)
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        run: npm run build:web
+
+      - name: Build & Publish Linux AppImage
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --linux AppImage --publish always
+
+      - name: Build & Publish Windows (NSIS + Portable)
+        if: matrix.os == 'windows-latest'
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --win nsis portable --publish always

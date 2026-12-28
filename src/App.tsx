@@ -1,0 +1,554 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  Hammer,
+  CheckSquare,
+  Map as MapIcon,
+  Search,
+  FolderOpen,
+  Crosshair,
+  Settings,
+  Download,
+} from "lucide-react";
+import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type MainTab, type TodoItem, type UpdateState, type WikiEntryMeta } from "./types";
+import {
+  HIDEOUT_STATIONS,
+  normalizeLoadedHideoutState,
+  buildMergedTodosFromStations,
+  mergeDuplicateTodos,
+  getTodoCharacterId,
+  createEmptyCharacterHideout,
+  formatSourcesNote,
+  normalizeHideoutItemName,
+  type HideoutState,
+  type HideoutStationDef,
+} from "./data/hideoutData";
+import { WikiTab } from "./components/WikiTab";
+import { HideoutTab } from "./components/HideoutTab";
+import { TodoTab } from "./components/TodoTab";
+import { TacMapTab } from "./components/TacMapTab";
+import { SpotlightApp } from "./components/SpotlightApp";
+import { SettingsModal } from "./components/SettingsModal";
+import { matchesShortcut } from "./utils/shortcuts";
+
+export function App() {
+  if (window.location.hash === "#spotlight") {
+    return <SpotlightApp />;
+  }
+  return <MainCompanionApp />;
+}
+
+function MainCompanionApp() {
+  const [config, setConfig] = useState<AppConfig>({
+    wikiPath: "",
+    spotlightShortcut: "Alt+Space",
+    shortcuts: { ...DEFAULT_SHORTCUTS },
+    spotlightRegistered: true,
+    mode: "PVE",
+    characters: DEFAULT_CHARACTERS,
+    activeCharacterId: "PVE",
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tab, setTab] = useState<MainTab>("wiki");
+  const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
+  const [selectedWikiPath, setSelectedWikiPath] = useState<string | null>(null);
+  const [selectedStationId, setSelectedStationId] = useState<string>(
+    HIDEOUT_STATIONS[0].id,
+  );
+  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [hideout, setHideout] = useState<HideoutState>(() =>
+    normalizeLoadedHideoutState(null),
+  );
+  const [toast, setToast] = useState<string | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState>({
+    status: "idle",
+    currentVersion: "1.0.0",
+    releaseUrl: "https://github.com/Frthec/gzw-wiki-fr/releases",
+    canAutoInstall: false,
+    isPackaged: false,
+    isPortable: false,
+  });
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+    }, 3200);
+  };
+
+  const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
+    if (!wikiPath) return;
+    const [scanned, td, ho] = await Promise.all([
+      window.gzw.scanWiki(wikiPath),
+      window.gzw.loadTodos(wikiPath),
+      window.gzw.loadHideout(wikiPath),
+    ]);
+    setEntries(scanned);
+    setTodos(td);
+    setHideout(normalizeLoadedHideoutState(ho, charIds));
+  };
+
+  useEffect(() => {
+    window.gzw.getConfig().then((cfg) => {
+      setConfig(cfg);
+      if (cfg.wikiPath) loadWorkspaceData(cfg.wikiPath, (cfg.characters || DEFAULT_CHARACTERS).map((c) => c.id));
+    });
+
+    const unsubNav = window.gzw.onNavigate((target) => {
+      setTab(target.tab);
+      if (target.entryPath) setSelectedWikiPath(target.entryPath);
+      if (target.stationId) setSelectedStationId(target.stationId);
+      if (target.characterId) {
+        setConfig((c) => ({ ...c, activeCharacterId: target.characterId! }));
+      }
+    });
+    const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
+    const unsubHideout = window.gzw.onHideoutUpdated((next) =>
+      setHideout(normalizeLoadedHideoutState(next)),
+    );
+
+    const unsubCfg = window.gzw.onConfigUpdated((cfg) => setConfig(cfg));
+    window.gzw.getUpdateState?.().then((st) => st && setUpdateState(st)).catch(() => {});
+    const unsubUpdate = window.gzw.onUpdateStatus
+      ? window.gzw.onUpdateStatus((st) => setUpdateState(st))
+      : () => {};
+    return () => {
+      unsubNav();
+      unsubTodos();
+      unsubHideout();
+      unsubCfg();
+      unsubUpdate();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (settingsOpen) return;
+      const sc = config.shortcuts || DEFAULT_SHORTCUTS;
+      if (matchesShortcut(e, sc.spotlightLocal)) {
+        e.preventDefault();
+        window.gzw.toggleSpotlight();
+      } else if (matchesShortcut(e, sc.tabWiki)) {
+        e.preventDefault();
+        setTab("wiki");
+      } else if (matchesShortcut(e, sc.tabHideout)) {
+        e.preventDefault();
+        setTab("hideout");
+      } else if (matchesShortcut(e, sc.tabTodo)) {
+        e.preventDefault();
+        setTab("todo");
+      } else if (matchesShortcut(e, sc.tabTacmap)) {
+        e.preventDefault();
+        setTab("tacmap");
+      } else if (matchesShortcut(e, sc.toggleMode)) {
+        e.preventDefault();
+        handleCycleCharacter();
+      } else if (matchesShortcut(e, sc.openSettings)) {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [config.shortcuts, config.characters, config.activeCharacterId, settingsOpen]);
+
+  const wikiByName = useMemo(() => {
+    const map = new Map<string, WikiEntryMeta>();
+    for (const e of entries) map.set(e.name.toLowerCase(), e);
+    return map;
+  }, [entries]);
+
+  const wikiByRelPath = useMemo(() => {
+    const map = new Map<string, WikiEntryMeta>();
+    for (const e of entries) map.set(e.relativePath, e);
+    return map;
+  }, [entries]);
+
+  const characters = config.characters?.length ? config.characters : DEFAULT_CHARACTERS;
+  const activeChar =
+    characters.find((c) => c.id === config.activeCharacterId) ?? characters[0];
+
+  const handleSelectCharacter = async (charId: string) => {
+    const chosen = characters.find((c) => c.id === charId) ?? characters[0];
+    const updated = await window.gzw.setConfig({
+      activeCharacterId: chosen.id,
+      mode: chosen.mode,
+    });
+    setConfig(updated);
+  };
+
+  const handleCycleCharacter = async () => {
+    if (characters.length <= 1) return;
+    const idx = characters.findIndex((c) => c.id === activeChar.id);
+    const next = characters[(idx + 1) % characters.length];
+    await handleSelectCharacter(next.id);
+    notify(`Personnage actif : ${next.name} (${next.mode})`);
+  };
+
+  const handleUpdateCharacters = async (
+    nextChars: CharacterProfile[],
+    nextActiveId?: string,
+  ) => {
+    const clean = nextChars.slice(0, 4);
+    const activeId =
+      nextActiveId && clean.some((c) => c.id === nextActiveId)
+        ? nextActiveId
+        : clean.some((c) => c.id === config.activeCharacterId)
+          ? config.activeCharacterId
+          : clean[0].id;
+    const activeObj = clean.find((c) => c.id === activeId) ?? clean[0];
+    const updated = await window.gzw.setConfig({
+      characters: clean,
+      activeCharacterId: activeId,
+      mode: activeObj.mode,
+    });
+    setConfig(updated);
+    setHideout((prev) =>
+      normalizeLoadedHideoutState(prev, clean.map((c) => c.id)),
+    );
+  };
+
+  const handleUpdateSpotlightDisplay = async (displayId: string) => {
+    const updated = await window.gzw.setConfig({ spotlightDisplay: displayId });
+    setConfig(updated);
+    notify("Écran du Spotlight mis à jour !");
+  };
+
+  const handleUpdateShortcuts = async (nextShortcuts: AppShortcuts) => {
+    const updated = await window.gzw.setConfig({
+      spotlightShortcut: nextShortcuts.spotlightGlobal,
+      shortcuts: nextShortcuts,
+    });
+    setConfig(updated);
+    if (updated.spotlightRegistered === false) {
+      notify(
+        `Raccourci sauvegardé (${nextShortcuts.spotlightGlobal} bloqué par l'OS / Wayland)`,
+      );
+    } else {
+      notify("Raccourcis clavier mis à jour !");
+    }
+  };
+
+  const handlePickWikiDir = async () => {
+    const dir = await window.gzw.pickWikiDir();
+    if (dir) {
+      setConfig((c) => ({ ...c, wikiPath: dir }));
+      await loadWorkspaceData(dir);
+      notify("Dossier wiki chargé !");
+    }
+  };
+
+  const handleSaveTodos = async (next: TodoItem[]) => {
+    setTodos(next);
+    if (config.wikiPath) {
+      await window.gzw.saveTodos(config.wikiPath, next);
+    }
+  };
+
+  const handleSaveHideout = async (next: HideoutState) => {
+    setHideout(next);
+    if (config.wikiPath) {
+      await window.gzw.saveHideout(config.wikiPath, next);
+    }
+  };
+
+  const handleAddWikiEntryToTodo = (entry: WikiEntryMeta) => {
+    const item: TodoItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: entry.name,
+      mode: activeChar.mode,
+      characterId: activeChar.id,
+      current: 0,
+      target: 1,
+      done: false,
+      relativeEntryPath: entry.relativePath,
+      category: entry.category,
+      createdAt: Date.now(),
+    };
+    const { merged } = mergeDuplicateTodos([item, ...todos]);
+    handleSaveTodos(merged);
+    notify(`Ajouté à la To-Do (${activeChar.name}) : ${entry.name}`);
+  };
+
+  const handlePushStationToTodo = (station: HideoutStationDef) => {
+    const charHo = hideout[activeChar.id] ?? createEmptyCharacterHideout();
+    const prog = charHo[station.id] ?? { level: 0, collected: {} };
+    const { updated, touchedCount } = buildMergedTodosFromStations(
+      todos,
+      [{ station, prog }],
+      activeChar,
+      wikiByName,
+    );
+    if (touchedCount === 0) {
+      notify("Aucun matériau manquant à ajouter");
+      return;
+    }
+    handleSaveTodos(updated);
+    notify(`${touchedCount} matériau(x) regroupé(s) dans la To-Do (${activeChar.name})`);
+  };
+
+  const handlePushAllToTodo = () => {
+    const charHo = hideout[activeChar.id] ?? createEmptyCharacterHideout();
+    const batch = HIDEOUT_STATIONS.map((station) => ({
+      station,
+      prog: charHo[station.id] ?? { level: 0, collected: {} },
+    }));
+    const { updated, touchedCount } = buildMergedTodosFromStations(
+      todos,
+      batch,
+      activeChar,
+      wikiByName,
+    );
+    if (touchedCount === 0) {
+      notify(`Aucun matériau manquant pour ${activeChar.name}`);
+      return;
+    }
+    handleSaveTodos(updated);
+    notify(`Tous les manquants regroupés dans la To-Do (${activeChar.name})`);
+  };
+
+  const handlePushTotalsToTodo = (
+    label: string,
+    items: { item: string; enName?: string; qty: number }[],
+  ) => {
+    if (items.length === 0) {
+      notify(`Aucun matériau à ajouter pour ${label}`);
+      return;
+    }
+    const updated = [...todos];
+    for (const req of items) {
+      const normTitle = normalizeHideoutItemName(req.item);
+      const wikiMatch =
+        wikiByName.get(normTitle.toLowerCase()) ??
+        (req.enName ? wikiByName.get(req.enName.toLowerCase()) : undefined);
+
+      const existingIdx = updated.findIndex(
+        (t) =>
+          !t.done &&
+          getTodoCharacterId(t) === activeChar.id &&
+          (normalizeHideoutItemName(t.title).toLowerCase() === normTitle.toLowerCase() ||
+            (req.enName
+              ? normalizeHideoutItemName(t.title).toLowerCase() === req.enName.toLowerCase()
+              : false)),
+      );
+
+      if (existingIdx >= 0) {
+        const prev = updated[existingIdx];
+        const nextSources: Record<string, number> = {
+          [label]: req.qty,
+        };
+        const nextCurrent = Math.min(prev.current, req.qty);
+        updated[existingIdx] = {
+          ...prev,
+          title: normTitle,
+          current: nextCurrent,
+          target: req.qty,
+          done: nextCurrent >= req.qty,
+          sources: nextSources,
+          note: formatSourcesNote(nextSources),
+          relativeEntryPath: prev.relativeEntryPath ?? wikiMatch?.relativePath,
+          category: prev.category ?? wikiMatch?.category ?? "Repère",
+        };
+      } else {
+        const initialSources = { [label]: req.qty };
+        updated.unshift({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          title: normTitle,
+          mode: activeChar.mode,
+          characterId: activeChar.id,
+          current: 0,
+          target: req.qty,
+          done: false,
+          sources: initialSources,
+          note: formatSourcesNote(initialSources),
+          relativeEntryPath: wikiMatch?.relativePath,
+          category: wikiMatch?.category ?? "Repère",
+          createdAt: Date.now(),
+        });
+      }
+    }
+    handleSaveTodos(updated);
+    notify(`${items.length} matériau(x) ajouté(s) depuis « ${label} » (${activeChar.name})`);
+  };
+
+  const openTodoCount = todos.filter(
+    (t) => !t.done && getTodoCharacterId(t) === activeChar.id,
+  ).length;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <div className="brand">
+            <Crosshair size={18} /> GZW COMPANION
+          </div>
+          <nav className="nav-tabs">
+            <button
+              className={`nav-tab ${tab === "wiki" ? "active" : ""}`}
+              onClick={() => setTab("wiki")}
+            >
+              <BookOpen size={15} /> Wiki
+            </button>
+            <button
+              className={`nav-tab ${tab === "hideout" ? "active" : ""}`}
+              onClick={() => setTab("hideout")}
+            >
+              <Hammer size={15} /> Repère
+            </button>
+            <button
+              className={`nav-tab ${tab === "todo" ? "active" : ""}`}
+              onClick={() => setTab("todo")}
+            >
+              <CheckSquare size={15} /> To-Do
+              {openTodoCount > 0 && (
+                <span className="badge-pill">{openTodoCount}</span>
+              )}
+            </button>
+            <button
+              className={`nav-tab ${tab === "tacmap" ? "active" : ""}`}
+              onClick={() => setTab("tacmap")}
+            >
+              <MapIcon size={15} /> GZW TacMap
+            </button>
+          </nav>
+        </div>
+
+        <div className="topbar-right">
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span className={`tag ${activeChar.mode === "PVE" ? "tag-green" : "tag-red"}`}>
+              {activeChar.mode}
+            </span>
+            <select
+              className="select"
+              style={{ width: "auto", minWidth: 155, padding: "5px 8px", fontSize: 12, fontWeight: 600 }}
+              title="Personnage actif (gère jusqu'à 4 persos dans Paramètres)"
+              value={activeChar.id}
+              onChange={(e) => handleSelectCharacter(e.target.value)}
+            >
+              {characters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.mode}{c.faction ? ` • ${c.faction}` : ""})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            className="btn"
+            title="Ouvrir le Spotlight flottant (Alt+Espace ou Ctrl+K)"
+            onClick={() => window.gzw.toggleSpotlight()}
+          >
+            <Search size={14} /> Spotlight
+          </button>
+
+          <button
+            className="btn"
+            title={config.wikiPath || "Choisir le dossier du wiki"}
+            onClick={handlePickWikiDir}
+          >
+            <FolderOpen size={14} /> Wiki
+          </button>
+
+          {(updateState.status === "available" || updateState.status === "downloaded") && (
+            <button
+              className={`btn btn-sm ${updateState.status === "downloaded" ? "btn-green" : "btn-accent"}`}
+              title={
+                updateState.status === "downloaded"
+                  ? "Mise à jour téléchargée — cliquer pour redémarrer et installer"
+                  : `Nouvelle version v${updateState.latestVersion || ""} disponible`
+              }
+              onClick={() => {
+                if (updateState.status === "downloaded") {
+                  window.gzw.installUpdate();
+                } else {
+                  setSettingsOpen(true);
+                }
+              }}
+            >
+              <Download size={13} />
+              {updateState.status === "downloaded"
+                ? "Installer MAJ"
+                : `v${updateState.latestVersion || "MAJ"}`}
+            </button>
+          )}
+
+          <button
+            className="btn"
+            title={`Paramètres & Raccourcis (${config.shortcuts?.openSettings || "Ctrl+,"})`}
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings size={14} />
+          </button>
+        </div>
+      </header>
+
+      <main className="main-area">
+        <div className={`tab-pane ${tab !== "wiki" ? "hidden" : ""}`}>
+          <WikiTab
+            entries={entries}
+            selectedPath={selectedWikiPath}
+            onSelectEntry={(e) => setSelectedWikiPath(e.relativePath)}
+            onAddEntryToTodo={handleAddWikiEntryToTodo}
+            onPickWikiDir={handlePickWikiDir}
+            wikiPath={config.wikiPath}
+            activeChar={activeChar}
+          />
+        </div>
+
+        <div className={`tab-pane ${tab !== "hideout" ? "hidden" : ""}`}>
+          <HideoutTab
+            hideout={hideout}
+            activeChar={activeChar}
+            selectedStationId={selectedStationId}
+            onSelectStation={setSelectedStationId}
+            onSaveHideout={handleSaveHideout}
+            onPushStationToTodo={handlePushStationToTodo}
+            onPushAllToTodo={handlePushAllToTodo}
+            onPushTotalsToTodo={handlePushTotalsToTodo}
+            wikiByName={wikiByName}
+            onOpenWikiEntry={(e) => {
+              setSelectedWikiPath(e.relativePath);
+              setTab("wiki");
+            }}
+            notify={notify}
+          />
+        </div>
+
+        <div className={`tab-pane ${tab !== "todo" ? "hidden" : ""}`}>
+          <TodoTab
+            todos={todos}
+            activeChar={activeChar}
+            characters={characters}
+            onSaveTodos={handleSaveTodos}
+            wikiByRelPath={wikiByRelPath}
+            onOpenWikiEntry={(e) => {
+              setSelectedWikiPath(e.relativePath);
+              setTab("wiki");
+            }}
+            notify={notify}
+          />
+        </div>
+
+        {/* Reste monté en arrière-plan pour ne jamais recharger GZW TacMap */}
+        <div className={`tab-pane ${tab !== "tacmap" ? "hidden" : ""}`}>
+          <TacMapTab />
+        </div>
+      </main>
+
+      {settingsOpen && (
+        <SettingsModal
+          config={config}
+          updateState={updateState}
+          onUpdateShortcuts={handleUpdateShortcuts}
+          onUpdateSpotlightDisplay={handleUpdateSpotlightDisplay}
+          onUpdateCharacters={handleUpdateCharacters}
+          onPickWikiDir={handlePickWikiDir}
+          onClose={() => setSettingsOpen(false)}
+          notify={notify}
+        />
+      )}
+
+      {toast && <div className="toast-banner">{toast}</div>}
+    </div>
+  );
+}
