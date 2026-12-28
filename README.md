@@ -20,11 +20,6 @@ npm run dev
 
 Au premier lancement, clique sur **Wiki** (en haut à droite) pour sélectionner ton dossier racine contenant tes fichiers Markdown, `todo.json` et `hideout.json`.
 
-## Générer un exécutable autonome
-
-- **Linux (AppImage)** : `npm run dist:linux`
-- **Windows (installateur .exe)** : `npm run dist:win`
-
 ## Raccourci Spotlight sur Linux Wayland
 
 Si `Alt + Espace` est intercepté par ton environnement Wayland (KDE, GNOME, Hyprland), crée un raccourci système personnalisé qui exécute :
