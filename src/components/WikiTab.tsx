@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, PlusCircle, Link2, ArrowLeft } from "lucide-react";
 import type { WikiEntryMeta, CharacterProfile } from "../types";
 import { markdownToHtml } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
+
+const ITEM_HEIGHT = 57; // 54px hauteur de ligne + 3px d'espacement
+const OVERSCAN = 15;
 
 interface WikiTabProps {
   entries: WikiEntryMeta[];
@@ -27,6 +30,9 @@ export function WikiTab({
   const [rawLinks, setRawLinks] = useState<string[]>([]);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(600);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -96,9 +102,55 @@ export function WikiTab({
   };
 
   const filtered = useMemo(
-    () => searchWikiEntries(entries, query, category, 300),
+    () => searchWikiEntries(entries, query, category),
     [entries, query, category],
   );
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    setViewportHeight(el.clientHeight || 600);
+    const observer = new ResizeObserver((items) => {
+      for (const item of items) {
+        if (item.contentRect.height > 0) {
+          setViewportHeight(item.contentRect.height);
+        }
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [wikiPath]);
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+    setScrollTop(0);
+  }, [query, category]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !selectedPath) return;
+    const idx = filtered.findIndex((e) => e.relativePath === selectedPath);
+    if (idx === -1) return;
+    const itemTop = idx * ITEM_HEIGHT;
+    const itemBottom = itemTop + ITEM_HEIGHT;
+    const viewTop = el.scrollTop;
+    const viewBottom = viewTop + el.clientHeight;
+    if (itemTop < viewTop || itemBottom > viewBottom) {
+      const targetTop = Math.max(0, itemTop - el.clientHeight / 2 + ITEM_HEIGHT / 2);
+      el.scrollTop = targetTop;
+      setScrollTop(targetTop);
+    }
+  }, [selectedPath, filtered]);
+
+  const totalHeight = filtered.length * ITEM_HEIGHT;
+  const startIndex = Math.max(0, Math.floor(scrollTop / ITEM_HEIGHT) - OVERSCAN);
+  const endIndex = Math.min(
+    filtered.length,
+    Math.ceil((scrollTop + viewportHeight) / ITEM_HEIGHT) + OVERSCAN,
+  );
+  const visibleEntries = filtered.slice(startIndex, endIndex);
 
   const selectedEntry = useMemo(
     () =>
@@ -187,25 +239,41 @@ export function WikiTab({
             ))}
           </select>
         </div>
-        <div className="list-scroll">
-          {filtered.slice(0, 300).map((entry) => (
-            <button
-              key={entry.relativePath}
-              className={`list-item ${selectedEntry?.relativePath === entry.relativePath ? "selected" : ""}`}
-              onClick={() => onSelectEntry(entry)}
-            >
-              <div className="list-item-title">
-                <span>{entry.frenchTitle || entry.name}</span>
-              </div>
-              <div className="list-item-sub">
-                {entry.category}
-                {entry.frenchTitle ? ` • ${entry.name}` : ""}
-              </div>
-            </button>
-          ))}
-          {filtered.length > 300 && (
-            <div className="list-item-sub" style={{ padding: 10, textAlign: "center" }}>
-              Affichage des 300 premiers résultats — affine ta recherche.
+        <div
+          ref={listRef}
+          className="list-scroll"
+          onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        >
+          {filtered.length === 0 ? (
+            <div className="list-item-sub" style={{ padding: 14, textAlign: "center" }}>
+              Aucun résultat.
+            </div>
+          ) : (
+            <div style={{ position: "relative", height: totalHeight }}>
+              {visibleEntries.map((entry, offset) => {
+                const index = startIndex + offset;
+                const displayTitle = entry.frenchTitle || entry.name;
+                return (
+                  <button
+                    key={entry.relativePath}
+                    className={`list-item virtual-item ${selectedEntry?.relativePath === entry.relativePath ? "selected" : ""}`}
+                    style={{
+                      top: 0,
+                      transform: `translateY(${index * ITEM_HEIGHT}px)`,
+                    }}
+                    title={displayTitle}
+                    onClick={() => onSelectEntry(entry)}
+                  >
+                    <div className="list-item-title">
+                      <span>{displayTitle}</span>
+                    </div>
+                    <div className="list-item-sub">
+                      {entry.category}
+                      {entry.frenchTitle ? ` • ${entry.name}` : ""}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
