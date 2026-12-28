@@ -4,7 +4,7 @@ Application de bureau pour **Gray Zone Warfare**, avec **Spotlight flottant** en
 
 - **Wiki local** : lit directement tes fiches Markdown et tes images (`../images/...`), avec zoom au clic et pages liées cliquables.
 - **Repère (Hideout)** : les 15 établis, les 50 matériaux traduits en français, le calcul en direct des capacités (Chaleur, Extraction, Sécurité, Calcul, Énergie en `kW`…), le blocage du passage automatique si une capacité manque, et la progression **PvE / PvP** séparée (`hideout.json`).
-- **To-Do PvE / PvP** : regroupement automatique des items identiques (`todo.json` 100 % compatible avec ton fichier existant).
+- **To-Do PvE / PvP** : regroupement automatique des items identiques.
 - **GZW TacMap intégré** : onglet navigateur persistant sur `https://gzwtacmap.com` (tes marqueurs et ta faction restent sauvegardés et la carte ne se recharge pas quand tu changes d'onglet).
 - **Spotlight flottant (`Alt + Espace` ou `Ctrl + K`)** : recherche rapide de quêtes, items et établis + **calculatrice intégrée** (`45000 + 35000`, `12 * 3`, etc.).
 
