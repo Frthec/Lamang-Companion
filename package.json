@@ -1,6 +1,6 @@
 {
   "name": "gzw-companion",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "description": "Compagnon Gray Zone Warfare : Wiki local, Repère (Hideout), To-Do PvE/PvP, GZW TacMap intégré et Spotlight",
   "main": "electron/main.cjs",
   "scripts": {
