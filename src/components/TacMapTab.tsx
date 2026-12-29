@@ -1,9 +1,9 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { ArrowLeft, ArrowRight, RotateCw, Home, ExternalLink } from "lucide-react";
 
 const TACMAP_URL = "https://gzwtacmap.com";
 
-export function TacMapTab() {
+export const TacMapTab = memo(function TacMapTab() {
   const webviewRef = useRef<any>(null);
 
   return (
@@ -57,4 +57,4 @@ export function TacMapTab() {
       />
     </div>
   );
-}
+});

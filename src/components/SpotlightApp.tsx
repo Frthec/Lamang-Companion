@@ -21,8 +21,15 @@ interface SpotlightItem {
   action: () => void;
 }
 
+const NORMALIZED_STATIONS = HIDEOUT_STATIONS.map((st) => ({
+  station: st,
+  normName: normalizeSearch(st.name),
+  normRoom: normalizeSearch(st.room),
+}));
+
 export function SpotlightApp() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const loadedWikiPathRef = useRef<string>("");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [activeChar, setActiveChar] = useState<CharacterProfile>(DEFAULT_CHARACTERS[0]);
@@ -32,12 +39,12 @@ export function SpotlightApp() {
     normalizeLoadedHideoutState(null),
   );
 
-  const reloadAll = async () => {
-    const cfg = await window.gzw.getConfig();
+  const loadForConfig = async (cfg: Awaited<ReturnType<typeof window.gzw.getConfig>>) => {
     const chars = cfg.characters?.length ? cfg.characters : DEFAULT_CHARACTERS;
     const active = chars.find((c) => c.id === cfg.activeCharacterId) ?? chars[0];
     setActiveChar(active);
-    if (cfg.wikiPath) {
+    if (cfg.wikiPath && cfg.wikiPath !== loadedWikiPathRef.current) {
+      loadedWikiPathRef.current = cfg.wikiPath;
       const [scanned, td, ho] = await Promise.all([
         window.gzw.scanWiki(cfg.wikiPath),
         window.gzw.loadTodos(cfg.wikiPath),
@@ -51,11 +58,13 @@ export function SpotlightApp() {
 
   useEffect(() => {
     document.body.classList.add("spotlight-body");
-    reloadAll();
+    window.gzw.getConfig().then(loadForConfig);
     const unsubFocus = window.gzw.onSpotlightFocus(() => {
       setQuery("");
       setSelectedIdx(0);
-      reloadAll();
+      if (!loadedWikiPathRef.current) {
+        window.gzw.getConfig().then(loadForConfig);
+      }
       setTimeout(() => inputRef.current?.focus(), 20);
     });
     const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
@@ -63,9 +72,7 @@ export function SpotlightApp() {
       setHideout(normalizeLoadedHideoutState(next)),
     );
     const unsubCfg = window.gzw.onConfigUpdated((cfg) => {
-      const chars = cfg.characters?.length ? cfg.characters : DEFAULT_CHARACTERS;
-      setActiveChar(chars.find((c) => c.id === cfg.activeCharacterId) ?? chars[0]);
-      reloadAll();
+      loadForConfig(cfg);
     });
     return () => {
       unsubFocus();
@@ -162,15 +169,15 @@ export function SpotlightApp() {
 
     // 3. Établis du Repère
     const normQ = normalizeSearch(q);
-    for (const st of HIDEOUT_STATIONS) {
+    const charHideout = hideout[activeChar.id] ?? createEmptyCharacterHideout();
+    for (const { station: st, normName, normRoom } of NORMALIZED_STATIONS) {
       if (
-        !normalizeSearch(st.name).includes(normQ) &&
-        !normalizeSearch(st.room).includes(normQ) &&
+        !normName.includes(normQ) &&
+        !normRoom.includes(normQ) &&
         !"repere hideout".includes(normQ)
       ) {
         continue;
       }
-      const charHideout = hideout[activeChar.id] ?? createEmptyCharacterHideout();
       const prog = charHideout[st.id] ?? { level: 0, collected: {} };
       const { percent, missingList } = getStationProgressPercent(st, prog);
       items.push({

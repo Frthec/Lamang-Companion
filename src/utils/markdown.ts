@@ -20,11 +20,16 @@ function renderInline(text: string): string {
   };
 
   let s = text;
-  // Raw <img> tags
-  s = s.replace(/<img\b[^>]*>/gi, (tag) => hold(tag));
+  // Raw <img> tags (ajout lazy/async sans altérer la qualité)
+  s = s.replace(/<img\b([^>]*)>/gi, (_m, attrs: string) => {
+    let next = attrs;
+    if (!/\bloading\s*=/i.test(next)) next += ' loading="lazy"';
+    if (!/\bdecoding\s*=/i.test(next)) next += ' decoding="async"';
+    return hold(`<img${next}>`);
+  });
   // Markdown images ![alt](url)
   s = s.replace(/!\[([^\]]*)\]\(([^)\n]+)\)/g, (_m, alt: string, url: string) =>
-    hold(`<img src="${escapeHtml(url.trim())}" alt="${escapeHtml(alt)}" />`),
+    hold(`<img src="${escapeHtml(url.trim())}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" />`),
   );
   // Wiki links [[Page]] or [[Dossier/Page|Texte]]
   s = s.replace(/(?<!!)\[\[([^\]\n]+)\]\]/g, (_m, inner: string) => {

@@ -9,3 +9,7 @@ La cartouche M933 High Explosif (HE) est conçue pour être utilisée contre le 
 
 ## Notes
 Cette variante particulière utilise une charge de propergol et peut être utilisée pour le support de mortier à l'intérieur du premier anneau avec une distance maximale d'environ 2135m.
+
+| Rayon létal du souffle | Rayon de blessure du souffle | Fragments | Portée du mortier |
+| --- | --- | --- | --- |
+| 10 M | 15 M | 20 | Faible |

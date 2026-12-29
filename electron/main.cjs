@@ -74,17 +74,16 @@ function isBundledWikiPath(p) {
   return resolved === normBundled || resolved.startsWith(normBundled + path.sep);
 }
 
-function getDataFilePath(wikiPath, filename) {
-  const root = resolveHome(wikiPath || loadConfig().wikiPath);
-  if (root && !isBundledWikiPath(root) && fs.existsSync(root)) {
-    return path.join(root, filename);
-  }
+function getDataFilePath(_wikiPath, filename) {
   const userDataDir = app.getPath("userData");
   fs.mkdirSync(userDataDir, { recursive: true });
   return path.join(userDataDir, filename);
 }
 
+let cachedConfig = null;
+
 function loadConfig() {
+  if (cachedConfig) return cachedConfig;
   const defaultShortcuts = {
     spotlightGlobal: "Alt+Space",
     spotlightLocal: "Ctrl+K",
@@ -111,7 +110,10 @@ function loadConfig() {
   };
   try {
     const p = getConfigPath();
-    if (!fs.existsSync(p)) return { ...defaults, wikiPath: getBundledWikiPath() };
+    if (!fs.existsSync(p)) {
+      cachedConfig = { ...defaults, wikiPath: getBundledWikiPath() };
+      return cachedConfig;
+    }
     const raw = JSON.parse(fs.readFileSync(p, "utf-8"));
     const mergedShortcuts = {
       ...defaultShortcuts,
@@ -127,9 +129,10 @@ function loadConfig() {
     const activeCharacterId = characters.some((c) => c.id === raw.activeCharacterId)
       ? raw.activeCharacterId
       : characters[0].id;
+    const bundledWiki = getBundledWikiPath();
     const rawWiki = typeof raw.wikiPath === "string" ? resolveHome(raw.wikiPath) : "";
-    const wikiPath = rawWiki && fs.existsSync(rawWiki) ? rawWiki : getBundledWikiPath();
-    return {
+    const wikiPath = bundledWiki || (rawWiki && fs.existsSync(rawWiki) ? rawWiki : "");
+    cachedConfig = {
       ...defaults,
       ...raw,
       wikiPath,
@@ -138,8 +141,10 @@ function loadConfig() {
       characters,
       activeCharacterId,
     };
+    return cachedConfig;
   } catch {
-    return { ...defaults, wikiPath: getBundledWikiPath() };
+    cachedConfig = { ...defaults, wikiPath: getBundledWikiPath() };
+    return cachedConfig;
   }
 }
 
@@ -158,7 +163,9 @@ function saveConfig(next) {
     spotlightShortcut: nextShortcuts.spotlightGlobal,
     shortcuts: nextShortcuts,
   };
-  fs.writeFileSync(getConfigPath(), JSON.stringify(merged, null, 2), "utf-8");
+  cachedConfig = merged;
+  const serialized = JSON.stringify(merged, null, 2);
+  fs.promises.writeFile(getConfigPath(), serialized, "utf-8").catch(() => {});
   return merged;
 }
 
@@ -193,6 +200,7 @@ function createMainWindow() {
     y: typeof bounds.y === "number" ? bounds.y : undefined,
     minWidth: 960,
     minHeight: 640,
+    show: false,
     backgroundColor: "#0d0f12",
     title: "GZW Companion",
     autoHideMenuBar: true,
@@ -204,16 +212,31 @@ function createMainWindow() {
     },
   });
 
+  mainWindow.once("ready-to-show", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
+  });
+
   mainWindow.loadURL(getAppUrl(""));
 
+  let boundsTimer = null;
   const saveBounds = () => {
     if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return;
-    const b = mainWindow.getBounds();
-    saveConfig({ windowBounds: b });
+    if (boundsTimer) clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => {
+      boundsTimer = null;
+      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return;
+      saveConfig({ windowBounds: mainWindow.getBounds() });
+    }, 400);
   };
   mainWindow.on("moved", saveBounds);
   mainWindow.on("resized", saveBounds);
   mainWindow.on("closed", () => {
+    if (boundsTimer) {
+      clearTimeout(boundsTimer);
+      boundsTimer = null;
+    }
     mainWindow = null;
     if (spotlightWindow && !spotlightWindow.isDestroyed()) {
       spotlightWindow.close();
@@ -402,77 +425,116 @@ function extractRawLinks(markdown) {
   return Array.from(new Set(links));
 }
 
-function scanWikiDirectory(rawRoot) {
-  const rootDir = resolveHome(rawRoot);
-  if (!rootDir || !fs.existsSync(rootDir)) return [];
-  const entries = [];
+let wikiScanCache = { rootDir: "", entries: null };
+let wikiScanInFlight = null;
 
-  function walk(dir) {
-    let dirents;
-    try {
-      dirents = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const d of dirents) {
-      if (d.name.startsWith(".")) continue;
-      const fullPath = path.join(dir, d.name);
-      if (d.isDirectory()) {
-        if (d.name.toLowerCase() === "images" || d.name === "node_modules") continue;
-        walk(fullPath);
-      } else if (d.isFile()) {
-        const ext = path.extname(d.name).toLowerCase();
-        if (!SUPPORTED_EXTS.has(ext)) continue;
-        const relPath = path.relative(rootDir, fullPath).replace(/\\/g, "/");
-        const parts = relPath.split("/");
-        const category = parts.length > 1 ? parts[0] : "Racine";
-        const name = path.basename(d.name, ext);
-        let aliases = "";
-        let frenchTitle = "";
-        let searchText = "";
-        try {
-          const raw = fs.readFileSync(fullPath, "utf-8");
-          const h1 = raw.match(/^#\s+(.+)$/m);
-          if (h1) {
-            const cleanedTitle = h1[1].replace(/[*_`]/g, "").trim();
-            if (cleanedTitle && cleanedTitle.toLowerCase() !== name.toLowerCase()) {
-              frenchTitle = cleanedTitle;
-            }
-          }
-          const aliasMatches = [...raw.matchAll(/<!--\s*alias(?:es)?\s*:\s*([\s\S]*?)-->/gi)];
-          if (aliasMatches.length > 0) {
-            aliases = aliasMatches.map((m) => m[1].trim()).join(", ");
-          }
-          // Extrait les 2500 premiers caractères utiles (sans balises images/liens) pour la recherche plein texte
-          searchText = raw
-            .slice(0, 3000)
-            .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-            .replace(/<img\b[^>]*>/gi, " ")
-            .replace(/<!--\s*liens?\s*:[^>]*-->/gi, " ")
-            .replace(/[|#*_`>\[\]()]/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 1500);
-        } catch {
-          // ignore
-        }
-        entries.push({
-          id: relPath,
-          name,
-          frenchTitle,
-          category,
-          relativePath: relPath,
-          filePath: fullPath,
-          aliases,
-          searchText,
-        });
-      }
-    }
+async function scanWikiDirectoryAsync(rawRoot) {
+  const rootDir = resolveHome(rawRoot);
+  if (!rootDir) return [];
+  if (wikiScanCache.rootDir === rootDir && wikiScanCache.entries) {
+    return wikiScanCache.entries;
+  }
+  if (wikiScanInFlight && wikiScanInFlight.rootDir === rootDir) {
+    return wikiScanInFlight.promise;
   }
 
-  walk(rootDir);
-  entries.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
-  return entries;
+  const promise = (async () => {
+    try {
+      await fs.promises.access(rootDir);
+    } catch {
+      return [];
+    }
+
+    const filePaths = [];
+    async function walk(dir) {
+      let dirents;
+      try {
+        dirents = await fs.promises.readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const d of dirents) {
+        if (d.name.startsWith(".")) continue;
+        const fullPath = path.join(dir, d.name);
+        if (d.isDirectory()) {
+          if (d.name.toLowerCase() === "images" || d.name === "node_modules") continue;
+          await walk(fullPath);
+        } else if (d.isFile()) {
+          const ext = path.extname(d.name).toLowerCase();
+          if (SUPPORTED_EXTS.has(ext)) {
+            filePaths.push({ fullPath, name: path.basename(d.name, ext) });
+          }
+        }
+      }
+    }
+
+    await walk(rootDir);
+
+    const entries = new Array(filePaths.length);
+    const BATCH_SIZE = 64;
+    for (let i = 0; i < filePaths.length; i += BATCH_SIZE) {
+      const batch = filePaths.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map(async ({ fullPath, name }, offset) => {
+          const relPath = path.relative(rootDir, fullPath).replace(/\\/g, "/");
+          const parts = relPath.split("/");
+          const category = parts.length > 1 ? parts[0] : "Racine";
+          let aliases = "";
+          let frenchTitle = "";
+          let searchText = "";
+          try {
+            const raw = await fs.promises.readFile(fullPath, "utf-8");
+            const h1 = raw.match(/^#\s+(.+)$/m);
+            if (h1) {
+              const cleanedTitle = h1[1].replace(/[*_`]/g, "").trim();
+              if (cleanedTitle && cleanedTitle.toLowerCase() !== name.toLowerCase()) {
+                frenchTitle = cleanedTitle;
+              }
+            }
+            const aliasMatches = [...raw.matchAll(/<!--\s*alias(?:es)?\s*:\s*([\s\S]*?)-->/gi)];
+            if (aliasMatches.length > 0) {
+              aliases = aliasMatches.map((m) => m[1].trim()).join(", ");
+            }
+            // Extrait les 2500 premiers caractères utiles (sans balises images/liens) pour la recherche plein texte
+            searchText = raw
+              .slice(0, 3000)
+              .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+              .replace(/<img\b[^>]*>/gi, " ")
+              .replace(/<!--\s*liens?\s*:[^>]*-->/gi, " ")
+              .replace(/[|#*_`>\[\]()]/g, " ")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 1500);
+          } catch {
+            // ignore
+          }
+          entries[i + offset] = {
+            id: relPath,
+            name,
+            frenchTitle,
+            category,
+            relativePath: relPath,
+            filePath: fullPath,
+            aliases,
+            searchText,
+          };
+        }),
+      );
+    }
+
+    entries.sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+    wikiScanCache = { rootDir, entries };
+    return entries;
+  })();
+
+  wikiScanInFlight = { rootDir, promise };
+  try {
+    return await promise;
+  } finally {
+    if (wikiScanInFlight && wikiScanInFlight.promise === promise) {
+      wikiScanInFlight = null;
+    }
+  }
 }
 
 function resolveRelativeImagesToProtocol(markdown, mdFilePath) {
@@ -542,11 +604,16 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    protocol.handle("wiki-asset", (request) => {
+    protocol.handle("wiki-asset", async (request) => {
       try {
         const url = new URL(request.url);
         const absPath = url.searchParams.get("p");
-        if (!absPath || !fs.existsSync(absPath)) {
+        if (!absPath) {
+          return new Response("Not found", { status: 404 });
+        }
+        try {
+          await fs.promises.access(absPath);
+        } catch {
           return new Response("Not found", { status: 404 });
         }
         return net.fetch(pathToFileURL(absPath).href);
@@ -555,10 +622,14 @@ if (!gotLock) {
       }
     });
 
+    const cfg = loadConfig();
+    if (cfg.wikiPath) {
+      scanWikiDirectoryAsync(cfg.wikiPath).catch(() => {});
+    }
+
     createMainWindow();
     if (!IS_WAYLAND) createSpotlightWindow(false);
 
-    const cfg = loadConfig();
     let spotlightRegistered = registerSpotlightShortcut(cfg.shortcuts.spotlightGlobal);
 
     if (process.argv.includes("--toggle-spotlight")) {
@@ -601,18 +672,19 @@ if (!gotLock) {
       });
       if (res.canceled || !res.filePaths.length) return null;
       const chosen = res.filePaths[0];
+      wikiScanCache = { rootDir: "", entries: null };
       const updated = saveConfig({ wikiPath: chosen });
       broadcastState("config:updated", updated);
       return chosen;
     });
 
-    ipcMain.handle("wiki:scan", (_e, wikiPath) => {
-      return scanWikiDirectory(wikiPath || loadConfig().wikiPath);
+    ipcMain.handle("wiki:scan", async (_e, wikiPath) => {
+      return scanWikiDirectoryAsync(wikiPath || loadConfig().wikiPath);
     });
 
-    ipcMain.handle("wiki:read", (_e, filePath) => {
+    ipcMain.handle("wiki:read", async (_e, filePath) => {
       try {
-        const raw = fs.readFileSync(filePath, "utf-8");
+        const raw = await fs.promises.readFile(filePath, "utf-8");
         const rawLinks = extractRawLinks(raw);
         const content = resolveRelativeImagesToProtocol(raw, filePath);
         return { content, rawLinks };
@@ -621,37 +693,37 @@ if (!gotLock) {
       }
     });
 
-    ipcMain.handle("todos:load", (_e, wikiPath) => {
+    ipcMain.handle("todos:load", async (_e, wikiPath) => {
       const p = getDataFilePath(wikiPath, TODO_FILENAME);
       try {
-        if (!fs.existsSync(p)) return [];
-        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+        const raw = await fs.promises.readFile(p, "utf-8");
+        const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
       } catch {
         return [];
       }
     });
 
-    ipcMain.handle("todos:save", (_e, wikiPath, items) => {
+    ipcMain.handle("todos:save", async (_e, wikiPath, items) => {
       const p = getDataFilePath(wikiPath, TODO_FILENAME);
-      fs.writeFileSync(p, JSON.stringify(items, null, 2), "utf-8");
+      await fs.promises.writeFile(p, JSON.stringify(items, null, 2), "utf-8");
       broadcastState("todos:updated", items);
       return true;
     });
 
-    ipcMain.handle("hideout:load", (_e, wikiPath) => {
+    ipcMain.handle("hideout:load", async (_e, wikiPath) => {
       const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
       try {
-        if (!fs.existsSync(p)) return null;
-        return JSON.parse(fs.readFileSync(p, "utf-8"));
+        const raw = await fs.promises.readFile(p, "utf-8");
+        return JSON.parse(raw);
       } catch {
         return null;
       }
     });
 
-    ipcMain.handle("hideout:save", (_e, wikiPath, state) => {
+    ipcMain.handle("hideout:save", async (_e, wikiPath, state) => {
       const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
-      fs.writeFileSync(p, JSON.stringify(state, null, 2), "utf-8");
+      await fs.promises.writeFile(p, JSON.stringify(state, null, 2), "utf-8");
       broadcastState("hideout:updated", state);
       return true;
     });

@@ -160,17 +160,40 @@ export function WikiTab({
     [entries, selectedPath, filtered],
   );
 
+  const pageCacheRef = useRef<Map<string, { html: string; rawLinks: string[] }>>(new Map());
+
+  useEffect(() => {
+    pageCacheRef.current.clear();
+  }, [wikiPath]);
+
   useEffect(() => {
     if (!selectedEntry) {
       setHtml("");
       setRawLinks([]);
       return;
     }
+    const cache = pageCacheRef.current;
+    const cached = cache.get(selectedEntry.filePath);
+    if (cached) {
+      // Déplace l'entrée en fin de Map (LRU)
+      cache.delete(selectedEntry.filePath);
+      cache.set(selectedEntry.filePath, cached);
+      setHtml(cached.html);
+      setRawLinks(cached.rawLinks);
+      return;
+    }
     let cancelled = false;
     setRawLinks([]);
     window.gzw.readWikiFile(selectedEntry.filePath).then((res) => {
       if (cancelled) return;
-      setHtml(markdownToHtml(res.content));
+      const rendered = markdownToHtml(res.content);
+      const entryData = { html: rendered, rawLinks: res.rawLinks };
+      cache.set(selectedEntry.filePath, entryData);
+      if (cache.size > 40) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey) cache.delete(oldestKey);
+      }
+      setHtml(rendered);
       setRawLinks(res.rawLinks);
     });
     return () => {

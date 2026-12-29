@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Hammer,
@@ -50,6 +50,7 @@ function MainCompanionApp() {
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<MainTab>("wiki");
+  const [tacmapMounted, setTacmapMounted] = useState(false);
   const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
   const [selectedWikiPath, setSelectedWikiPath] = useState<string | null>(null);
   const [selectedStationId, setSelectedStationId] = useState<string>(
@@ -69,12 +70,18 @@ function MainCompanionApp() {
     isPortable: false,
   });
 
-  const notify = (msg: string) => {
+  useEffect(() => {
+    if (tab === "tacmap" && !tacmapMounted) {
+      setTacmapMounted(true);
+    }
+  }, [tab, tacmapMounted]);
+
+  const notify = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((cur) => (cur === msg ? null : cur));
     }, 3200);
-  };
+  }, []);
 
   const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
     if (!wikiPath) return;
@@ -371,9 +378,11 @@ function MainCompanionApp() {
     notify(`${items.length} matériau(x) ajouté(s) depuis « ${label} » (${activeChar.name})`);
   };
 
-  const openTodoCount = todos.filter(
-    (t) => !t.done && getTodoCharacterId(t) === activeChar.id,
-  ).length;
+  const openTodoCount = useMemo(
+    () =>
+      todos.filter((t) => !t.done && getTodoCharacterId(t) === activeChar.id).length,
+    [todos, activeChar.id],
+  );
 
   return (
     <div className="app-shell">
@@ -545,9 +554,9 @@ function MainCompanionApp() {
           />
         </div>
 
-        {/* Reste monté en arrière-plan pour ne jamais recharger GZW TacMap */}
+        {/* Chargé à la première visite puis conservé en arrière-plan pour ne jamais recharger GZW TacMap */}
         <div className={`tab-pane ${tab !== "tacmap" ? "hidden" : ""}`}>
-          <TacMapTab />
+          {tacmapMounted && <TacMapTab />}
         </div>
       </main>
 
