@@ -1,4 +1,4 @@
-# Metal Ammo Box
+# Boîte de munition en métal
 
 ![Metal Ammo Box inspect.png](../images/Metal%20Ammo%20Box%20inspect.png)
 
@@ -6,6 +6,9 @@
 
 ## Description
 Une boîte pour le stockage des munitions.
+
+## Vente
+Turncoat R.2 - 60 278$
 
 ## Agencement
 

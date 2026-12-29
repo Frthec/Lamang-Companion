@@ -1,8 +1,8 @@
-# M933 120mm HE Cartridge (High Range)
+# Cartouche HE M933 de calibre 120 MM (Longue portée)
 
 ![M993 High inspect.PNG](../images/M993%20High%20inspect.PNG)
 
-**M933 120mm HE Cartridge (High Range)** (M933 High) est une munition dans *Gray Zone Warfare*.
+**Cartouche HE M933 de calibre 120 MM (Longue portée)** (M933 High) est une munition dans *Gray Zone Warfare*.
 
 ## Description
 La cartouche M933 High Explosif (HE) est conçue pour être utilisée contre le personnel, les soutes et les cibles de matériaux légers. Il dispose d'un boîtier en acier rempli d'explosif Composition B et d'une aile en aluminium M31. Le système de propulsion se compose d'une cartouche d'allumage M1020 et de quatre charges de propulsion étanches en fer à cheval.
