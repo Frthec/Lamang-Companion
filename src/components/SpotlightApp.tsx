@@ -399,7 +399,7 @@ export function SpotlightApp() {
 
         <div className="spotlight-footer">
           <span>↑↓ Naviguer • Entrée Ouvrir / Copier • Échap Fermer</span>
-          <span>GZW Spotlight</span>
+          <span>Lamang Spotlight</span>
         </div>
       </div>
     </div>

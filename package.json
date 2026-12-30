@@ -47,6 +47,7 @@
         "AppImage"
       ],
       "category": "Game",
+      "executableName": "lamang-companion",
       "artifactName": "Lamang-Companion.AppImage"
     },
     "win": {
@@ -75,7 +76,9 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lamang Companion",
+      "artifactName": "Lamang-Companion-Setup-${version}.${ext}"
     },
     "publish": [
       {

@@ -35,6 +35,8 @@ try {
 let mainWindow = null;
 let spotlightWindow = null;
 
+app.setName("Lamang Companion");
+
 // Enregistrement du protocole personnalisé pour charger les images locales du wiki sans erreur CORS
 protocol.registerSchemesAsPrivileged([
   {
@@ -362,6 +364,7 @@ function createSpotlightWindow(showImmediately = false) {
     skipTaskbar: true,
     hasShadow: true,
     backgroundColor: "#00000000",
+    title: "Lamang Spotlight",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

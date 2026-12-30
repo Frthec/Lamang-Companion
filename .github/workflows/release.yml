@@ -28,10 +28,10 @@ jobs:
         run: |
           if [ -f "package.json" ]; then
             echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "gzw-companion/package.json" ]; then
-            echo "dir=gzw-companion" >> "$GITHUB_OUTPUT"
+          elif [ -f "lamang-companion/package.json" ]; then
+            echo "dir=lamang-companion" >> "$GITHUB_OUTPUT"
           else
-            echo "Impossible de trouver package.json à la racine ou dans gzw-companion/"
+            echo "Impossible de trouver package.json à la racine ou dans lamang-companion/"
             exit 1
           fi
 
