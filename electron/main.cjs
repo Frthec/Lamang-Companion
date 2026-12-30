@@ -21,7 +21,7 @@ const TODO_FILENAME = "todo.json";
 const HIDEOUT_FILENAME = "hideout.json";
 const PRODUCTION_QUESTS_FILENAME = "production-quests.json";
 const GITHUB_OWNER = "Frthec";
-const GITHUB_REPO = "gzw-wiki-fr";
+const GITHUB_REPO = "gzw-companion-fr";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 

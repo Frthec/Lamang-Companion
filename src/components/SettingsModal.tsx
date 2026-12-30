@@ -147,7 +147,7 @@ export function SettingsModal({
                 </div>
                 <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
                   {updateState.message ||
-                    "Dépôt : Frthec/gzw-wiki-fr (auto-installation sur Linux AppImage & Windows NSIS)."}
+                    "Dépôt : Frthec/gzw-companion-fr (auto-installation sur Linux AppImage & Windows NSIS)."}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

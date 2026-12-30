@@ -67,7 +67,7 @@ function MainCompanionApp() {
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "1.0.0",
-    releaseUrl: "https://github.com/Frthec/gzw-wiki-fr/releases",
+    releaseUrl: "https://github.com/Frthec/gzw-companion-fr/releases",
     canAutoInstall: false,
     isPackaged: false,
     isPortable: false,

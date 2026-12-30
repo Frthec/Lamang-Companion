@@ -77,7 +77,7 @@
       {
         "provider": "github",
         "owner": "Frthec",
-        "repo": "gzw-wiki-fr"
+        "repo": "gzw-companion-fr"
       }
     ],
     "extraResources": [
@@ -95,6 +95,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Frthec/gzw-wiki-fr.git"
+    "url": "https://github.com/Frthec/gzw-companion-fr.git"
   }
 }
