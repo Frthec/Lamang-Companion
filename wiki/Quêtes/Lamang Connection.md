@@ -1,5 +1,6 @@
 # Connexion Lamang
-<!-- alias: Lamang Connection, Banshee, Ban Pa -->
+<!-- alias: Lamang Connection, Banshee -->
+<!-- location: Ban Pa -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

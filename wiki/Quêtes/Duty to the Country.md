@@ -1,5 +1,6 @@
 # Devoir et patrie
-<!-- alias: Duty to the Country, Lab Rat, YBL-1 -->
+<!-- alias: Duty to the Country, Lab Rat -->
+<!-- location: YBL-1 -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

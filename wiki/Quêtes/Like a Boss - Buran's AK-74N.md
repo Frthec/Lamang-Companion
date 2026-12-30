@@ -1,5 +1,6 @@
 # C'est Qui le Boss - AK-74N de Buran
-<!-- alias: Like a Boss - Buran's AK-74N, Like a Boss - Burans AK-74N, Cest Qui le Boss - AK-74N de Buran, Turncoat, Fort Narith, Ground Zero -->
+<!-- alias: Like a Boss - Buran's AK-74N, Like a Boss - Burans AK-74N, Cest Qui le Boss - AK-74N de Buran, Turncoat -->
+<!-- location: "Fort Narith, Ground Zero" -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

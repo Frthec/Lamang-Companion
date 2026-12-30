@@ -1,5 +1,6 @@
 # Dossiers étranges
-<!-- alias: Dossiers etranges, Uncanny Files, Lab Rat, Fort Narith -->
+<!-- alias: Dossiers etranges, Uncanny Files, Lab Rat -->
+<!-- location: Fort Narith -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

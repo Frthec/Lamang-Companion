@@ -1,5 +1,6 @@
 # Match nul remboursé
-<!-- alias: Match nul rembourse, Draw No Bet, Artisan, Kiu Vongsa -->
+<!-- alias: Match nul rembourse, Draw No Bet, Artisan -->
+<!-- location: Kiu Vongsa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

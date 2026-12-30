@@ -1,5 +1,6 @@
 # Amant perdu
-<!-- alias: Lost Lover, Lab Rat, Fort Narith -->
+<!-- alias: Lost Lover, Lab Rat -->
+<!-- location: Fort Narith -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

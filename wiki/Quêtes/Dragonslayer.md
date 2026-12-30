@@ -1,5 +1,6 @@
 # Qu'on lui Coupe la Tête
-<!-- alias: Dragonslayer, Quon lui Coupe la Tete, Turncoat, Fort Narith -->
+<!-- alias: Dragonslayer, Quon lui Coupe la Tete, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

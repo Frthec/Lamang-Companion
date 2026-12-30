@@ -1,5 +1,6 @@
 # C'est Qui le Boss - M9A1 de Broker
-<!-- alias: Like a Boss - Broker's M9A1, Like a Boss - Brokers M9A1, Cest Qui le Boss - M9A1 de Broker, Gunny, Hunter Paradise -->
+<!-- alias: Like a Boss - Broker's M9A1, Like a Boss - Brokers M9A1, Cest Qui le Boss - M9A1 de Broker, Gunny -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

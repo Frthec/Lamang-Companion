@@ -1,5 +1,6 @@
 # État de la cargaison d'armes
-<!-- alias: Etat de la cargaison d'armes, State of Weapon Shipment, Banshee, Fort Narith -->
+<!-- alias: Etat de la cargaison d'armes, State of Weapon Shipment, Banshee -->
+<!-- location: Fort Narith -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

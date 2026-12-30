@@ -1,5 +1,6 @@
 # Pas de Questions
-<!-- alias: No Questions Asked, Turncoat, Midnight Sapphire -->
+<!-- alias: No Questions Asked, Turncoat -->
+<!-- location: Midnight Sapphire -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Calculator, BookOpen, Hammer, CheckSquare, Map as MapIcon } from "lucide-react";
+import {
+  Search,
+  Calculator,
+  BookOpen,
+  Hammer,
+  FlaskConical,
+  CheckSquare,
+  Map as MapIcon,
+} from "lucide-react";
 import { DEFAULT_CHARACTERS, type CharacterProfile, type TodoItem, type WikiEntryMeta } from "../types";
 import {
   HIDEOUT_STATIONS,
@@ -9,20 +17,56 @@ import {
   createEmptyCharacterHideout,
   type HideoutState,
 } from "../data/hideoutData";
+import {
+  PRODUCTION_RECIPES,
+  PRODUCTION_CATEGORY_LABELS,
+  computeRecipeEconomics,
+  formatUsd,
+  getDisassemblyTacMapRegions,
+} from "../data/productionData";
 import { evaluateMathExpression } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
 
 interface SpotlightItem {
   id: string;
-  kind: "calc" | "wiki" | "hideout" | "todo" | "tacmap";
+  kind: "calc" | "wiki" | "hideout" | "production" | "todo" | "tacmap";
   title: string;
   subtitle: string;
   badge?: string;
   action: () => void;
 }
 
+const NORMALIZED_STATIONS = HIDEOUT_STATIONS.map((st) => ({
+  station: st,
+  normName: normalizeSearch(st.name),
+  normRoom: normalizeSearch(st.room),
+}));
+
+const NORMALIZED_RECIPES = PRODUCTION_RECIPES.map((r) => ({
+  recipe: r,
+  econ: computeRecipeEconomics(r),
+  searchBlob: normalizeSearch(
+    [
+      r.nameFr,
+      r.nameEn,
+      r.room,
+      PRODUCTION_CATEGORY_LABELS[r.category],
+      r.unlockTask || "",
+      r.sourceLocation || "",
+      ...getDisassemblyTacMapRegions(r.sourceLocation).flatMap(
+        (reg) => reg.aliases ?? [],
+      ),
+      ...r.materials.flatMap((m) => [m.frName, m.enName]),
+      ...r.outputs.flatMap((o) => [o.frName, o.enName]),
+      "production",
+      r.category === "ws_disassembly" ? "demontage" : "",
+    ].join(" "),
+  ),
+}));
+
 export function SpotlightApp() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const loadedWikiPathRef = useRef<string>("");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [activeChar, setActiveChar] = useState<CharacterProfile>(DEFAULT_CHARACTERS[0]);
@@ -32,12 +76,12 @@ export function SpotlightApp() {
     normalizeLoadedHideoutState(null),
   );
 
-  const reloadAll = async () => {
-    const cfg = await window.gzw.getConfig();
+  const loadForConfig = async (cfg: Awaited<ReturnType<typeof window.gzw.getConfig>>) => {
     const chars = cfg.characters?.length ? cfg.characters : DEFAULT_CHARACTERS;
     const active = chars.find((c) => c.id === cfg.activeCharacterId) ?? chars[0];
     setActiveChar(active);
-    if (cfg.wikiPath) {
+    if (cfg.wikiPath && cfg.wikiPath !== loadedWikiPathRef.current) {
+      loadedWikiPathRef.current = cfg.wikiPath;
       const [scanned, td, ho] = await Promise.all([
         window.gzw.scanWiki(cfg.wikiPath),
         window.gzw.loadTodos(cfg.wikiPath),
@@ -51,11 +95,13 @@ export function SpotlightApp() {
 
   useEffect(() => {
     document.body.classList.add("spotlight-body");
-    reloadAll();
+    window.gzw.getConfig().then(loadForConfig);
     const unsubFocus = window.gzw.onSpotlightFocus(() => {
       setQuery("");
       setSelectedIdx(0);
-      reloadAll();
+      if (!loadedWikiPathRef.current) {
+        window.gzw.getConfig().then(loadForConfig);
+      }
       setTimeout(() => inputRef.current?.focus(), 20);
     });
     const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
@@ -63,9 +109,7 @@ export function SpotlightApp() {
       setHideout(normalizeLoadedHideoutState(next)),
     );
     const unsubCfg = window.gzw.onConfigUpdated((cfg) => {
-      const chars = cfg.characters?.length ? cfg.characters : DEFAULT_CHARACTERS;
-      setActiveChar(chars.find((c) => c.id === cfg.activeCharacterId) ?? chars[0]);
-      reloadAll();
+      loadForConfig(cfg);
     });
     return () => {
       unsubFocus();
@@ -103,6 +147,18 @@ export function SpotlightApp() {
           action: () =>
             window.gzw.openFromSpotlight({
               tab: "hideout",
+              characterId: activeChar.id,
+            }),
+        },
+        {
+          id: "tab-production",
+          kind: "production",
+          title: "Production",
+          subtitle: `Recettes, démontage (${PRODUCTION_RECIPES.length}) et arbres de quêtes`,
+          badge: "Onglet",
+          action: () =>
+            window.gzw.openFromSpotlight({
+              tab: "production",
               characterId: activeChar.id,
             }),
         },
@@ -162,15 +218,15 @@ export function SpotlightApp() {
 
     // 3. Établis du Repère
     const normQ = normalizeSearch(q);
-    for (const st of HIDEOUT_STATIONS) {
+    const charHideout = hideout[activeChar.id] ?? createEmptyCharacterHideout();
+    for (const { station: st, normName, normRoom } of NORMALIZED_STATIONS) {
       if (
-        !normalizeSearch(st.name).includes(normQ) &&
-        !normalizeSearch(st.room).includes(normQ) &&
+        !normName.includes(normQ) &&
+        !normRoom.includes(normQ) &&
         !"repere hideout".includes(normQ)
       ) {
         continue;
       }
-      const charHideout = hideout[activeChar.id] ?? createEmptyCharacterHideout();
       const prog = charHideout[st.id] ?? { level: 0, collected: {} };
       const { percent, missingList } = getStationProgressPercent(st, prog);
       items.push({
@@ -186,6 +242,39 @@ export function SpotlightApp() {
           window.gzw.openFromSpotlight({
             tab: "hideout",
             stationId: st.id,
+            characterId: activeChar.id,
+          }),
+      });
+    }
+
+    // 3b. Production & Démontage (nom FR/EN, matériau, récompense, lieu FR/EN)
+    const queryTokens = normQ.split(/\s+/).filter(Boolean);
+    for (const { recipe: r, econ, searchBlob } of NORMALIZED_RECIPES) {
+      let ok = true;
+      for (const tok of queryTokens) {
+        if (!searchBlob.includes(tok)) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      const isDis = r.category === "ws_disassembly";
+      const priceStr = econ.outputValue !== null ? formatUsd(econ.outputValue) : "Outil";
+      const subtitleParts = [
+        PRODUCTION_CATEGORY_LABELS[r.category],
+        r.sourceLocation || null,
+        priceStr,
+      ].filter(Boolean);
+      items.push({
+        id: `prod-${r.id}`,
+        kind: "production",
+        title: r.nameEn !== r.nameFr ? `${r.nameFr} (${r.nameEn})` : r.nameFr,
+        subtitle: subtitleParts.join(" • "),
+        badge: isDis ? "Démontage" : "Production",
+        action: () =>
+          window.gzw.openFromSpotlight({
+            tab: "production",
+            recipeId: r.id,
             characterId: activeChar.id,
           }),
       });
@@ -259,6 +348,8 @@ export function SpotlightApp() {
         return <Calculator size={17} color="#22c55e" />;
       case "hideout":
         return <Hammer size={17} color="#f59e0b" />;
+      case "production":
+        return <FlaskConical size={17} color="#10b981" />;
       case "todo":
         return <CheckSquare size={17} color="#38bdf8" />;
       case "tacmap":

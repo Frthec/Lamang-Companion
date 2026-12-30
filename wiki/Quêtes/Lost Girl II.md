@@ -1,5 +1,6 @@
 # Fille disparue II
-<!-- alias: Fille disparue 2, Lost Girl II, Lost Girl 2, Gunny, Lagon bleu, Blue Lagoon -->
+<!-- alias: Fille disparue 2, Lost Girl II, Lost Girl 2, Gunny -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

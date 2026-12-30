@@ -1,5 +1,6 @@
 # Collègue disparu II
-<!-- alias: Collegue disparu II, Collègue disparu 2, Collegue disparu 2, Missing Colleague II, Missing Colleague 2, Artisan, Fort Narith -->
+<!-- alias: Collegue disparu II, Collègue disparu 2, Collegue disparu 2, Missing Colleague II, Missing Colleague 2, Artisan -->
+<!-- location: Fort Narith -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

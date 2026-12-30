@@ -1,5 +1,6 @@
 # Fille Perdue
-<!-- alias: Lost Girl, Gunny, Lagon bleu, Blue Lagoon -->
+<!-- alias: Lost Girl, Gunny -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

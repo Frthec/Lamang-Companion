@@ -1,5 +1,6 @@
 # UNLRA II
-<!-- alias: UNLRA 2, Handshake, Tiger Bay -->
+<!-- alias: UNLRA 2, Handshake -->
+<!-- location: Tiger Bay -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

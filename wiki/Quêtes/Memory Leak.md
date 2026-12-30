@@ -1,5 +1,6 @@
 # Fuite de mémoire
-<!-- alias: Fuite de memoire, Memory Leak, Lab Rat, Midnight Sapphire -->
+<!-- alias: Fuite de memoire, Memory Leak, Lab Rat -->
+<!-- location: Midnight Sapphire -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

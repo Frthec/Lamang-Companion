@@ -1,5 +1,6 @@
 # Enquête sur des Atrocités
-<!-- alias: Atrocity Probe, Enquete sur des Atrocites, Hunter Paradise-->
+<!-- alias: Atrocity Probe, Enquete sur des Atrocites -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

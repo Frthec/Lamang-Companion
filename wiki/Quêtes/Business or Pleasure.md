@@ -1,5 +1,6 @@
 # Les Affaires ou le Plaisir
-<!-- alias: Business or Pleasure, Handshake, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield-->
+<!-- alias: Business or Pleasure, Handshake -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

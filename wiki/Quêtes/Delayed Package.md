@@ -1,5 +1,6 @@
 # Paquet en Retard
-<!-- alias: Colis retarde, Delayed Package, Turncoat, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
+<!-- alias: Colis retarde, Delayed Package, Turncoat -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

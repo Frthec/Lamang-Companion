@@ -1,5 +1,6 @@
 # Pont Miné
-<!-- alias: Pont Mine, Troll Bridge, Handshake, Tiger Bay -->
+<!-- alias: Pont Mine, Troll Bridge, Handshake -->
+<!-- location: Tiger Bay -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

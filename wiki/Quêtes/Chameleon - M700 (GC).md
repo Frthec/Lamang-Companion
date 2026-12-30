@@ -1,5 +1,6 @@
 # Caméléon - M700 (GC)
-<!-- alias: Cameleon - M700 (GC), Chameleon - M700 (GC), Banshee, Midnight Sapphire -->
+<!-- alias: Cameleon - M700 (GC), Chameleon - M700 (GC), Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

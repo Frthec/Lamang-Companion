@@ -1,5 +1,6 @@
 # Escorte II
-<!-- alias: Escorte 2, Escort II, Escort 2, Lab Rat, Lagon bleu, Blue Lagoon -->
+<!-- alias: Escorte 2, Escort II, Escort 2, Lab Rat -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

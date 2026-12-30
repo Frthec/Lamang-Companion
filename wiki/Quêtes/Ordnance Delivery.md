@@ -1,5 +1,6 @@
 # Livraison de matériel militaire
-<!-- alias: Ordnance Delivery, Livraison de materiel militaire, Gunny, Pha Lang Airfield, Aérodrome de Pha Lang, Aerodrome de Pha Lang -->
+<!-- alias: Ordnance Delivery, Livraison de materiel militaire, Gunny -->
+<!-- location: Aérodrome de Pha Lang, Pha Lang Airfield, Aerodrome de Pha Lang -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

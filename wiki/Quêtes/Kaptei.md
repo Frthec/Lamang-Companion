@@ -1,5 +1,5 @@
 # Kaptei
-<!-- alias: Scierie, Sawmill -->
+<!-- location: Scierie, Sawmill -->
 
 ![UnknownVendor Small.png](../images/UnknownVendor%20Small.png)
 

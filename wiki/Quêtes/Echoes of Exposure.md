@@ -1,5 +1,6 @@
 # Signes d'exposition
-<!-- alias: Echos d'exposition, Echoes of Exposure, Lab Rat, Scierie, Sawmill -->
+<!-- alias: Echos d'exposition, Echoes of Exposure, Lab Rat -->
+<!-- location: Scierie, Sawmill -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

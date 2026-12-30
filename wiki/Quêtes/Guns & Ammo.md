@@ -1,5 +1,6 @@
 # Pistolets et munitions
-<!-- alias: Guns & Ammo, Gunny, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Guns & Ammo, Gunny -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

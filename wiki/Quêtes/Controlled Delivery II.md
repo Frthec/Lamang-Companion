@@ -1,5 +1,6 @@
 # Livraison contrôlée II
-<!-- alias: Livraison controlee II, Livraison contrôlée 2, Livraison controlee 2, Controlled Delivery II, Controlled Delivery 2, Banshee, YBL-1 -->
+<!-- alias: Livraison controlee II, Livraison contrôlée 2, Livraison controlee 2, Controlled Delivery II, Controlled Delivery 2, Banshee -->
+<!-- location: YBL-1 -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

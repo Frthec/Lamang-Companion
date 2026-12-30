@@ -1,5 +1,6 @@
 # Limier
-<!-- alias: Bloodhound, Kiu Vongsa -->
+<!-- alias: Bloodhound -->
+<!-- location: Kiu Vongsa -->
 
 ![UnknownVendor Small.png](../images/UnknownVendor%20Small.png)
 

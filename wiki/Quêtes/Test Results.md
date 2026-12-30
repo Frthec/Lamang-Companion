@@ -1,5 +1,6 @@
 # Résultats des tests
-<!-- alias: Resultats des tests, Test Results, Lab Rat, Tiger Bay -->
+<!-- alias: Resultats des tests, Test Results, Lab Rat -->
+<!-- location: Tiger Bay -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

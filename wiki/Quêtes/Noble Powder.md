@@ -1,5 +1,6 @@
 # Noble Poudre
-<!-- alias: Noble Powder, Banshee, Midnight Sapphire -->
+<!-- alias: Noble Powder, Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

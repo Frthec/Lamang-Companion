@@ -1,5 +1,5 @@
 export type TodoMode = "PVE" | "PVP";
-export type MainTab = "wiki" | "hideout" | "todo" | "tacmap";
+export type MainTab = "wiki" | "hideout" | "production" | "todo" | "tacmap";
 
 export interface CharacterProfile {
   id: string;
@@ -21,6 +21,7 @@ export interface WikiEntryMeta {
   filePath: string;
   frenchTitle?: string;
   aliases?: string;
+  location?: string;
   searchText?: string;
 }
 
@@ -83,6 +84,7 @@ export interface SpotlightTarget {
   tab: MainTab;
   entryPath?: string;
   stationId?: string;
+  recipeId?: string;
   mode?: TodoMode;
   characterId?: string;
 }
@@ -121,6 +123,11 @@ export interface GzwApi {
   saveTodos: (wikiPath: string, items: TodoItem[]) => Promise<boolean>;
   loadHideout: (wikiPath?: string) => Promise<unknown>;
   saveHideout: (wikiPath: string, state: unknown) => Promise<boolean>;
+  loadProductionQuests: (wikiPath?: string) => Promise<Record<string, string[]>>;
+  saveProductionQuests: (
+    wikiPath: string,
+    state: Record<string, string[]>,
+  ) => Promise<boolean>;
   toggleSpotlight: () => Promise<void>;
   hideSpotlight: () => Promise<void>;
   openFromSpotlight: (target: SpotlightTarget) => Promise<void>;
@@ -130,6 +137,9 @@ export interface GzwApi {
   onSpotlightFocus: (cb: () => void) => () => void;
   onTodosUpdated: (cb: (items: TodoItem[]) => void) => () => void;
   onHideoutUpdated: (cb: (state: unknown) => void) => () => void;
+  onProductionQuestsUpdated: (
+    cb: (state: Record<string, string[]>) => void,
+  ) => () => void;
   onConfigUpdated: (cb: (cfg: AppConfig) => void) => () => void;
   getUpdateState: () => Promise<UpdateState>;
   checkForUpdates: () => Promise<UpdateState>;

@@ -1,5 +1,6 @@
 # Aux Portes de la Fin du Monde
-<!-- alias: At Doom's Gate, Northern Reach -->
+<!-- alias: At Doom's Gate -->
+<!-- location: Northern Reach -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

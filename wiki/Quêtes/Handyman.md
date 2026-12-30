@@ -1,5 +1,6 @@
 # Homme à tout faire
-<!-- alias: Handyman, Artisan, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Handyman, Artisan -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Promenade de Santé
-<!-- alias: A Walk in the Park, Pha Lang, Kiu Vongsa, Nam Thaven-->
+<!-- alias: A Walk in the Park -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

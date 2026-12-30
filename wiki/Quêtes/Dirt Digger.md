@@ -1,5 +1,6 @@
 # Fureteur
-<!-- alias: Dirt Digger, Banshee, Midnight Sapphire -->
+<!-- alias: Dirt Digger, Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

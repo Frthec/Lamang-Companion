@@ -1,5 +1,6 @@
 # Rapport de cache VI
-<!-- alias: Rapport de cache 6, Cache Report VI, Cache Report 6, Gunny, Pha Lang Airfield, Aérodrome de Pha Lang, Aerodrome de Pha Lang -->
+<!-- alias: Rapport de cache 6, Cache Report VI, Cache Report 6, Gunny -->
+<!-- location: Aérodrome de Pha Lang, Pha Lang Airfield, Aerodrome de Pha Lang -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

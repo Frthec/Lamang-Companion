@@ -1,5 +1,6 @@
 # Recherche de Marché XIII
-<!-- alias: Recherche de Marche XIII, Recherche de Marché 13, Recherche de Marche 13, Market Research XIII, Market Research 13, Vulture, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Recherche de Marche XIII, Recherche de Marché 13, Recherche de Marche 13, Market Research XIII, Market Research 13, Vulture -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

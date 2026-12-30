@@ -1,5 +1,6 @@
 # C'est Qui le Boss - AKS-74U de Firebrand
-<!-- alias: Like a Boss - Firebrand's AKS-74U, Like a Boss - Firebrands AKS-74U, Cest Qui le Boss - AKS-74U de Firebrand, Turncoat, YBL-1 -->
+<!-- alias: Like a Boss - Firebrand's AKS-74U, Like a Boss - Firebrands AKS-74U, Cest Qui le Boss - AKS-74U de Firebrand, Turncoat -->
+<!-- location: YBL-1 -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

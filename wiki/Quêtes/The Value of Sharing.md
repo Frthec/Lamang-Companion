@@ -1,5 +1,6 @@
 # Les Bienfaits du Partage
-<!-- alias: Bienfaits du Partage, The Value of Sharing, Turncoat, Ban Pa -->
+<!-- alias: Bienfaits du Partage, The Value of Sharing, Turncoat -->
+<!-- location: Ban Pa -->
 
 ![Building.png](../images/Building.png)
 

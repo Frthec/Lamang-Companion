@@ -1,5 +1,6 @@
 # Sorti de nulle part
-<!-- alias: Out Of the Blue, Gunny, Lagon bleu, Blue Lagoon -->
+<!-- alias: Out Of the Blue, Gunny -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

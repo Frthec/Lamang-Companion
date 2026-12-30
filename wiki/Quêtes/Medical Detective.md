@@ -1,5 +1,6 @@
 # Détective médical
-<!-- alias: Detective medical, Medical Detective, Gunny, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Detective medical, Medical Detective, Gunny -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

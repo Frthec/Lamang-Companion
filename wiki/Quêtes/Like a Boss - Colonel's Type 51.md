@@ -1,5 +1,6 @@
 # C'est Qui le Boss - Type 51 du Colonel
-<!-- alias: Like a Boss - Colonel's Type 51, Like a Boss - Colonels Type 51, Cest Qui le Boss - Type 51 du Colonel, Artisan, Tiger Bay, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Like a Boss - Colonel's Type 51, Like a Boss - Colonels Type 51, Cest Qui le Boss - Type 51 du Colonel, Artisan -->
+<!-- location: "Tiger Bay, Lagon bleu", Blue Lagoon, Lagon Bleu -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Suggestion amicale
-<!-- alias: Friendly Suggestion, Turncoat, Tiger Bay -->
+<!-- alias: Friendly Suggestion, Turncoat -->
+<!-- location: Tiger Bay -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

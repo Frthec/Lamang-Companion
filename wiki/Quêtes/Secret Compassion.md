@@ -1,5 +1,6 @@
 # Compassion secrète
-<!-- alias: Compassion secrete, Secret Compassion, Artisan, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Compassion secrete, Secret Compassion, Artisan -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # L'accalmie
-<!-- alias: accalmie, The Lull, Gunny, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: accalmie, The Lull, Gunny -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

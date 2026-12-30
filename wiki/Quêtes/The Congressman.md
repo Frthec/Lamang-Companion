@@ -1,5 +1,6 @@
 # Le député
-<!-- alias: Le depute, depute, The Congressman, Handshake, Midnight Sapphire -->
+<!-- alias: Le depute, depute, The Congressman, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

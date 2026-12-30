@@ -1,5 +1,6 @@
 # La maîtresse
-<!-- alias: La maitresse, maitresse, The Mistress, Artisan, Tiger Bay -->
+<!-- alias: La maitresse, maitresse, The Mistress, Artisan -->
+<!-- location: Tiger Bay -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

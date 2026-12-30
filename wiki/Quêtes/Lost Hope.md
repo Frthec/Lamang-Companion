@@ -1,5 +1,6 @@
 # Espoir perdu
-<!-- alias: Lost Hope, Artisan, Ban Pa -->
+<!-- alias: Lost Hope, Artisan -->
+<!-- location: Ban Pa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

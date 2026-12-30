@@ -1,5 +1,6 @@
 # Un Dernier Adieu II
-<!-- alias: Un Dernier Adieu 2, Last Farewell II, Last Farewell 2, Gunny, Midnight Sapphire -->
+<!-- alias: Un Dernier Adieu 2, Last Farewell II, Last Farewell 2, Gunny -->
+<!-- location: Midnight Sapphire -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

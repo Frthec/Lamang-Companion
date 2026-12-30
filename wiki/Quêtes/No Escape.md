@@ -1,5 +1,6 @@
 # Aucune Échappatoire
-<!-- alias: No Escape, Aucun echappatoire, Banshee, Fort Narith -->
+<!-- alias: No Escape, Aucun echappatoire, Banshee -->
+<!-- location: Fort Narith -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

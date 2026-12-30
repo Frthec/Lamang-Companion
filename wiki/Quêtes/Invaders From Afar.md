@@ -1,5 +1,6 @@
 # Envahisseurs venus de loin
-<!-- alias: Invaders From Afar, Artisan, Scierie, Sawmill -->
+<!-- alias: Invaders From Afar, Artisan -->
+<!-- location: Scierie, Sawmill -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

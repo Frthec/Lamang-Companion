@@ -1,5 +1,6 @@
 # Libération finale
-<!-- alias: Liberation finale, Final Liberation, Turncoat, YBL-1 -->
+<!-- alias: Liberation finale, Final Liberation, Turncoat -->
+<!-- location: YBL-1 -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

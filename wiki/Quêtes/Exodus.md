@@ -1,5 +1,6 @@
 # Exode
-<!-- alias: Exodus, Lab Rat, Hunter Paradise -->
+<!-- alias: Exodus, Lab Rat -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

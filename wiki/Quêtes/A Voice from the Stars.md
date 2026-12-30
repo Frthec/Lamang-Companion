@@ -1,5 +1,6 @@
 # Une Voix Venue des Étoiles
-<!-- alias: A Voice from the Stars, YBL-1 -->
+<!-- alias: A Voice from the Stars -->
+<!-- location: YBL-1 -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

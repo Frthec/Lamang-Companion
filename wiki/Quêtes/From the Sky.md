@@ -1,5 +1,6 @@
 # Depuis les cieux
-<!-- alias: From the Sky, Gunny, YBL-1 -->
+<!-- alias: From the Sky, Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

@@ -1,5 +1,6 @@
 # Livraison contrôlée VII
-<!-- alias: Livraison controlee VII, Livraison contrôlée 7, Livraison controlee 7, Controlled Delivery VII, Controlled Delivery 7, Banshee, Tiger Bay -->
+<!-- alias: Livraison controlee VII, Livraison contrôlée 7, Livraison controlee 7, Controlled Delivery VII, Controlled Delivery 7, Banshee -->
+<!-- location: Tiger Bay -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

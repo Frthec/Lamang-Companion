@@ -1,5 +1,6 @@
 # Le libérateur
-<!-- alias: Le liberateur, liberateur, The Liberator, Handshake, Ban Pa -->
+<!-- alias: Le liberateur, liberateur, The Liberator, Handshake -->
+<!-- location: Ban Pa -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

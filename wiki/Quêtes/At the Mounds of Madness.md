@@ -1,5 +1,6 @@
 # Les monts de la folie
-<!-- alias: At the Mounds of Madness, Ban Pa -->
+<!-- alias: At the Mounds of Madness -->
+<!-- location: Ban Pa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

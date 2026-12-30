@@ -1,5 +1,6 @@
 # Gueule de bois
-<!-- alias: Timber, Banshee, Scierie, Sawmill -->
+<!-- alias: Timber, Banshee -->
+<!-- location: Scierie, Sawmill -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

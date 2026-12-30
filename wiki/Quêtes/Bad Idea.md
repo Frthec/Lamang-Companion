@@ -1,5 +1,6 @@
 # Mauvaise idée
-<!-- alias: Mauvaise idee, Bad Idea, Handshake, Midnight Sapphire -->
+<!-- alias: Mauvaise idee, Bad Idea, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

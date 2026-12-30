@@ -1,5 +1,6 @@
 # Les filles veulent juste s'amuser
-<!-- alias: filles veulent juste s'amuser, Girls Just Wanna Have Fun, Artisan, Midnight Sapphire -->
+<!-- alias: filles veulent juste s'amuser, Girls Just Wanna Have Fun, Artisan -->
+<!-- location: Midnight Sapphire -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Ultime tentative
-<!-- alias: Terminal Initiative, Handshake, Fort Narith, Midnight Sapphire, Tiger Bay -->
+<!-- alias: Terminal Initiative, Handshake -->
+<!-- location: "Fort Narith, Midnight Sapphire, Tiger Bay" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

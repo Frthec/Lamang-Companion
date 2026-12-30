@@ -1,5 +1,6 @@
 # Aucune victime
-<!-- alias: No Casualties, Artisan, YBL-1 -->
+<!-- alias: No Casualties, Artisan -->
+<!-- location: YBL-1 -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Traitement des ordures
-<!-- alias: Garbage Disposal, Artisan, Fort Narith -->
+<!-- alias: Garbage Disposal, Artisan -->
+<!-- location: Fort Narith -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

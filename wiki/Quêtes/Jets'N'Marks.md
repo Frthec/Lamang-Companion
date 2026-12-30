@@ -1,5 +1,6 @@
 # Jets et marques
-<!-- alias: Jets'N'Marks, JetsNMarks, Gunny, Banshee, Fort Narith -->
+<!-- alias: Jets'N'Marks, JetsNMarks, Gunny, Banshee -->
+<!-- location: Fort Narith -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

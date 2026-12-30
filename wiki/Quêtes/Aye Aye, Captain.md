@@ -1,5 +1,6 @@
 # À vos Ordres Capitaines 
-<!-- alias: Aye Aye, Captain, a vos Ordres Capitaines, Tiger Bay-->
+<!-- alias: Aye Aye, Captain, a vos Ordres Capitaines -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

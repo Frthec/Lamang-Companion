@@ -1,5 +1,6 @@
 # Au stand de tir
-<!-- alias: On the Range, Gunny, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: On the Range, Gunny -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

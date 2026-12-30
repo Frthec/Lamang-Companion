@@ -1,5 +1,6 @@
 # Enfants disparus
-<!-- alias: Missing Children, Handshake, Nam Thaven -->
+<!-- alias: Missing Children, Handshake -->
+<!-- location: Nam Thaven -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

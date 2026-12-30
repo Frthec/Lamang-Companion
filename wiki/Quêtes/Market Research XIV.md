@@ -1,5 +1,6 @@
 # Recherche de Marché XIV
-<!-- alias: Recherche de Marche XIV, Recherche de Marché 14, Recherche de Marche 14, Market Research XIV, Market Research 14, Vulture, Tiger Bay -->
+<!-- alias: Recherche de Marche XIV, Recherche de Marché 14, Recherche de Marche 14, Market Research XIV, Market Research 14, Vulture -->
+<!-- location: Tiger Bay -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

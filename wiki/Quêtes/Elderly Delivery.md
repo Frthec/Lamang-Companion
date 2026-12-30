@@ -1,5 +1,6 @@
 # Livraison à domicile
-<!-- alias: Elderly Delivery, Livraison a domicile. Lab Rat, Fort Narith, Nam Thaven -->
+<!-- alias: Elderly Delivery, Livraison a domicile. Lab Rat -->
+<!-- location: "Fort Narith, Nam Thaven" -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

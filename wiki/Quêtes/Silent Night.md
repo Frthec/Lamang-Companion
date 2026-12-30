@@ -1,5 +1,6 @@
 # Douce Nuit
-<!-- alias: Silent Night, Gunny, RLSL-1 -->
+<!-- alias: Silent Night, Gunny -->
+<!-- location: RLSL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

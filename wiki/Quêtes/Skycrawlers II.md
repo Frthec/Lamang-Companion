@@ -1,5 +1,6 @@
 # Marcheurs du ciel II
-<!-- alias: Marcheurs du ciel 2, Skycrawlers II, Skycrawlers 2, Banshee, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
+<!-- alias: Marcheurs du ciel 2, Skycrawlers II, Skycrawlers 2, Banshee -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

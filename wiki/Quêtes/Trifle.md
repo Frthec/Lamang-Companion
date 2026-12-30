@@ -1,5 +1,6 @@
 # Un Jeu d'Enfant
-<!-- alias: Trifle, Un Jeu dEnfant, Handshake, Tiger Bay -->
+<!-- alias: Trifle, Un Jeu dEnfant, Handshake -->
+<!-- location: Tiger Bay -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

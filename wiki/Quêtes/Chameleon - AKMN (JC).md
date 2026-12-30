@@ -1,5 +1,6 @@
 # Caméléon - AKMN (JC)
-<!-- alias: Cameleon - AKMN (JC), Chameleon - AKMN (JC), Artisan, Ban Pa -->
+<!-- alias: Cameleon - AKMN (JC), Chameleon - AKMN (JC), Artisan -->
+<!-- location: Ban Pa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

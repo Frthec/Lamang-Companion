@@ -1,5 +1,6 @@
 # Nouvelle Lune
-<!-- alias: Harvest Moon, Banshee, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang, Nam Thaven, YBL-1, Ground Zero -->
+<!-- alias: Harvest Moon, Banshee -->
+<!-- location: "Aérodrome de Pha Lang, Nam Thaven, YBL-1, Ground Zero", Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

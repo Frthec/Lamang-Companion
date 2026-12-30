@@ -1,5 +1,6 @@
 # Service de livraison de mercenaire
-<!-- alias: Mercenary Delivery Service, Artisan, Ban Pa -->
+<!-- alias: Mercenary Delivery Service, Artisan -->
+<!-- location: Ban Pa -->
 
 Service de livraison de mercenaire (Ban Pa) est une quête dans *Gray Zone Warfare*.
 

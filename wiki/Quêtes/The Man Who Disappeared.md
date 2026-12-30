@@ -1,5 +1,6 @@
 # L'homme qui avait disparu
-<!-- alias: homme qui avait disparu, The Man Who Disappeared, Handshake, Midnight Sapphire -->
+<!-- alias: homme qui avait disparu, The Man Who Disappeared, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Crate with passport location.png](../images/Crate%20with%20passport%20location.png)
 

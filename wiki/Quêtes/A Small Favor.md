@@ -1,5 +1,6 @@
 # Un Petit Service
-<!-- alias: A Small Favor, Fort Narith-->
+<!-- alias: A Small Favor -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

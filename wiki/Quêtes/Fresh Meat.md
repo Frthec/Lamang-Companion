@@ -1,5 +1,6 @@
 # Chair fraîche
-<!-- alias: Chair fraiche, Fresh Meat, Handshake, Lagon bleu, Blue Lagoon -->
+<!-- alias: Chair fraiche, Fresh Meat, Handshake -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

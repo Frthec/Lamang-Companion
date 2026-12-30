@@ -1,5 +1,6 @@
 # Une balle un mort
-<!-- alias: One Shot, One Kill, Handshake, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: One Shot, One Kill, Handshake -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

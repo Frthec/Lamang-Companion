@@ -1,5 +1,6 @@
 # Nouveaux voisins
-<!-- alias: New Neighbors, Handshake, YBL-1 -->
+<!-- alias: New Neighbors, Handshake -->
+<!-- location: YBL-1 -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

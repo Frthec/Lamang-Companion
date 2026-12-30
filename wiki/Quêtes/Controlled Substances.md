@@ -1,5 +1,6 @@
 # Substances contrôlées
-<!-- alias: Substances controlees, Controlled Substances, Handshake, Sanctuary of Lakevale, Sanctuaire de Lakevale -->
+<!-- alias: Substances controlees, Controlled Substances, Handshake -->
+<!-- location: Sanctuaire de Lakevale, Sanctuary of Lakevale -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

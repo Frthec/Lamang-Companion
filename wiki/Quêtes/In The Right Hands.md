@@ -1,5 +1,6 @@
 # Entre de bonnes mains
-<!-- alias: In The Right Hands, Turncoat, Fort Narith -->
+<!-- alias: In The Right Hands, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

@@ -1,5 +1,6 @@
 # Nid de rats
-<!-- alias: Rat's Nest, Rats Nest, Handshake, Pha lang -->
+<!-- alias: Rat's Nest, Rats Nest, Handshake -->
+<!-- location: Pha Lang, Pha lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

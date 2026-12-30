@@ -1,5 +1,6 @@
 # Recherches Clandestines
-<!-- alias: Covert Research, Lab Rat, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Covert Research, Lab Rat -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 <!-- liens: ../Quêtes/Reclamation.md -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)

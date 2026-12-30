@@ -1,5 +1,6 @@
 # Un Acceuil Chalereux
-<!-- alias: Warm Welcome, Turncoat, Ban Pa -->
+<!-- alias: Warm Welcome, Turncoat -->
+<!-- location: Ban Pa -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

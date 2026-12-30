@@ -1,5 +1,6 @@
 # Veni, Vidi, Vici
-<!-- alias: I went, I saw, I conquered, Handshake, Scierie, Sawmill -->
+<!-- alias: I went, I saw, I conquered, Handshake -->
+<!-- location: Scierie, Sawmill -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

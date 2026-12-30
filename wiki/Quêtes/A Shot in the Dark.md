@@ -1,5 +1,6 @@
 # Tir À l'Aveugle
-<!-- alias: A Shot in the Dark, Tir a Aveugle, Tir a lAveugle, Hunter Paradise -->
+<!-- alias: A Shot in the Dark, Tir a Aveugle, Tir a lAveugle -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

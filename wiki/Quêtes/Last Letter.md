@@ -1,5 +1,6 @@
 # Dernière lettre
-<!-- alias: Derniere lettre, Last Letter, Artisan, YBL-1 -->
+<!-- alias: Derniere lettre, Last Letter, Artisan -->
+<!-- location: YBL-1 -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

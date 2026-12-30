@@ -1,5 +1,6 @@
 # Industrie du Culte
-<!-- alias: Cult Business, Lab Rat, Ban Pa -->
+<!-- alias: Cult Business, Lab Rat -->
+<!-- location: Ban Pa -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

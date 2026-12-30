@@ -1,5 +1,6 @@
 # Au fond du Trou
-<!-- alias: Lip Out, Handshake, Midnight Sapphire -->
+<!-- alias: Lip Out, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

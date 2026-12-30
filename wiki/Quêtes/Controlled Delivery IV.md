@@ -1,5 +1,6 @@
 # Livraison contrôlée IV
-<!-- alias: Livraison controlee IV, Livraison contrôlée 4, Livraison controlee 4, Controlled Delivery IV, Controlled Delivery 4, Banshee, Fort Narith, Scierie, Sawmill -->
+<!-- alias: Livraison controlee IV, Livraison contrôlée 4, Livraison controlee 4, Controlled Delivery IV, Controlled Delivery 4, Banshee -->
+<!-- location: "Fort Narith, Scierie", Sawmill -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

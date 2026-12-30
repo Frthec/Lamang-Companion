@@ -1,5 +1,6 @@
 # Reconnaissance en force
-<!-- alias: Reconnaissance-in-Force, Handshake, Fort Narith -->
+<!-- alias: Reconnaissance-in-Force, Handshake -->
+<!-- location: Fort Narith -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

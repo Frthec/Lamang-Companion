@@ -1,5 +1,6 @@
 # Pies voleuses
-<!-- alias: A Tiding of Magpies, Midnight Sapphire -->
+<!-- alias: A Tiding of Magpies -->
+<!-- location: Midnight Sapphire -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 Pies voleuses est une tâche secondaire dans *Gray Zone Warfare*.

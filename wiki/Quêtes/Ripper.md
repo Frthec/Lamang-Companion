@@ -1,5 +1,6 @@
 # Éventreurs
-<!-- alias: Eventreurs, Ripper, Lab Rat, Tiger Bay -->
+<!-- alias: Eventreurs, Ripper, Lab Rat -->
+<!-- location: Tiger Bay -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

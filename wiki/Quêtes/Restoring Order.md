@@ -1,5 +1,6 @@
 # Rétablir l'ordre
-<!-- alias: Retablir l'ordre, Restoring Order, Handshake, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Retablir l'ordre, Restoring Order, Handshake -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

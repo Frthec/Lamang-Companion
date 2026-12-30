@@ -7,36 +7,70 @@ export function normalizeSearch(str: string): string {
     .toLowerCase();
 }
 
-export function scoreWikiEntry(entry: WikiEntryMeta, rawQuery: string): number {
-  const tokens = normalizeSearch(rawQuery).split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return 1;
+interface NormalizedWikiEntry {
+  name: string;
+  fr: string;
+  aliases: string;
+  location: string;
+  cat: string;
+  combined: string;
+}
 
+const normalizedCache = new WeakMap<WikiEntryMeta, NormalizedWikiEntry>();
+
+function getNormalizedEntry(entry: WikiEntryMeta): NormalizedWikiEntry {
+  let cached = normalizedCache.get(entry);
+  if (cached) return cached;
   const name = normalizeSearch(entry.name);
   const fr = normalizeSearch(entry.frenchTitle || "");
   const aliases = normalizeSearch(entry.aliases || "");
+  const location = normalizeSearch((entry.location || "").replace(/"/g, ""));
   const cat = normalizeSearch(entry.category);
   const body = normalizeSearch(entry.searchText || "");
-  const combined = `${name} ${fr} ${aliases} ${cat} ${body}`;
+  cached = {
+    name,
+    fr,
+    aliases,
+    location,
+    cat,
+    combined: `${name} ${fr} ${aliases} ${location} ${cat} ${body}`,
+  };
+  normalizedCache.set(entry, cached);
+  return cached;
+}
+
+function scoreNormalized(
+  norm: NormalizedWikiEntry,
+  tokens: string[],
+  fullQuery: string,
+): number {
+  if (tokens.length === 0) return 1;
 
   // Tous les mots tapés doivent correspondre quelque part (ex. "gunny pha lang", "fil ariane", "ban pa cle")
-  for (const tok of tokens) {
-    if (!combined.includes(tok)) return 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!norm.combined.includes(tokens[i])) return 0;
   }
 
   let score = 10;
-  const fullQuery = tokens.join(" ");
-  if (name === fullQuery || fr === fullQuery) score += 200;
-  else if (name.startsWith(fullQuery) || fr.startsWith(fullQuery)) score += 120;
-  else if (name.includes(fullQuery) || fr.includes(fullQuery)) score += 80;
-  else if (aliases.includes(fullQuery)) score += 60;
+  if (norm.name === fullQuery || norm.fr === fullQuery) score += 200;
+  else if (norm.name.startsWith(fullQuery) || norm.fr.startsWith(fullQuery)) score += 120;
+  else if (norm.name.includes(fullQuery) || norm.fr.includes(fullQuery)) score += 80;
+  else if (norm.aliases.includes(fullQuery) || norm.location.includes(fullQuery)) score += 60;
 
-  for (const tok of tokens) {
-    if (name.includes(tok) || fr.includes(tok)) score += 25;
-    else if (aliases.includes(tok)) score += 18;
-    else if (cat.includes(tok)) score += 8;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (norm.name.includes(tok) || norm.fr.includes(tok)) score += 25;
+    else if (norm.aliases.includes(tok) || norm.location.includes(tok)) score += 18;
+    else if (norm.cat.includes(tok)) score += 8;
     else score += 2;
   }
   return score;
+}
+
+export function scoreWikiEntry(entry: WikiEntryMeta, rawQuery: string): number {
+  const tokens = normalizeSearch(rawQuery).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return 1;
+  return scoreNormalized(getNormalizedEntry(entry), tokens, tokens.join(" "));
 }
 
 export function searchWikiEntries(
@@ -51,9 +85,14 @@ export function searchWikiEntries(
   const hasLimit = typeof limit === "number" && Number.isFinite(limit);
   if (!q) return hasLimit ? base.slice(0, limit) : base;
 
+  const tokens = normalizeSearch(q).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return hasLimit ? base.slice(0, limit) : base;
+  const fullQuery = tokens.join(" ");
+
   const scored: { entry: WikiEntryMeta; score: number }[] = [];
-  for (const entry of base) {
-    const score = scoreWikiEntry(entry, q);
+  for (let i = 0; i < base.length; i++) {
+    const entry = base[i];
+    const score = scoreNormalized(getNormalizedEntry(entry), tokens, fullQuery);
     if (score > 0) scored.push({ entry, score });
   }
   scored.sort(

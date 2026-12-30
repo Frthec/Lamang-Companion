@@ -1,5 +1,6 @@
 # Sisyphe
-<!-- alias: Sisyphus, Handshake, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Sisyphus, Handshake -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

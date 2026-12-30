@@ -1,5 +1,6 @@
 # Ils sont partout
-<!-- alias: They Are Everywhere, Gunny, Blue Lagoon, Lagon Bleu -->
+<!-- alias: They Are Everywhere, Gunny -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

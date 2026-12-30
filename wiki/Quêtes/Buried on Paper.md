@@ -1,5 +1,6 @@
 # Enterré sur papier
-<!-- alias: Enterre sur papier, Buried on Paper, Banshee, Tiger Bay -->
+<!-- alias: Enterre sur papier, Buried on Paper, Banshee -->
+<!-- location: Tiger Bay -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

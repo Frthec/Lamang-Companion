@@ -1,5 +1,6 @@
 # Chair fraîche III
-<!-- alias: Chair fraiche III, Chair fraîche 3, Chair fraiche 3, Fresh Meat III, Fresh Meat 3, Banshee, Tiger Bay, Lagon bleu, Blue Lagoon -->
+<!-- alias: Chair fraiche III, Chair fraîche 3, Chair fraiche 3, Fresh Meat III, Fresh Meat 3, Banshee -->
+<!-- location: "Tiger Bay, Lagon bleu", Blue Lagoon -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

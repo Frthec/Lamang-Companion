@@ -1,5 +1,6 @@
 # Caméléon - MP7A2 (SC)
-<!-- alias: Cameleon - MP7A2 (SC), Chameleon - MP7A2 (SC), Banshee, Lagon bleu, Blue Lagoon -->
+<!-- alias: Cameleon - MP7A2 (SC), Chameleon - MP7A2 (SC), Banshee -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

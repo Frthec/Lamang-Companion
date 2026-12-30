@@ -1,5 +1,6 @@
 # La voie des rebelles
-<!-- alias: voie des rebelles, The Rebel Path, Gunny, Ban Pa, Midnight Sapphire, Tiger Bay, YBL-1 -->
+<!-- alias: voie des rebelles, The Rebel Path, Gunny -->
+<!-- location: "Ban Pa, Midnight Sapphire, Tiger Bay, YBL-1" -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

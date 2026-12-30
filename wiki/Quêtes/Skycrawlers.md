@@ -1,5 +1,6 @@
 # Parasites du ciel
-<!-- alias: Skycrawlers, Gunny, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
+<!-- alias: Skycrawlers, Gunny -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

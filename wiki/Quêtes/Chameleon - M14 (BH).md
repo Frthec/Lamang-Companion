@@ -1,5 +1,6 @@
 # Caméléon - M14 (BH)
-<!-- alias: Cameleon - M14 (BH), Chameleon - M14 (BH), Banshee, Vulture, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Cameleon - M14 (BH), Chameleon - M14 (BH), Banshee, Vulture -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,5 +1,6 @@
 # Une Seule Goutte
-<!-- alias: A Single Drop, Pha Lang Airfield, Aérodrome de Pha Lang, Aerodrome de Pha Lang -->
+<!-- alias: A Single Drop -->
+<!-- location: Aérodrome de Pha Lang, Pha Lang Airfield, Aerodrome de Pha Lang -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

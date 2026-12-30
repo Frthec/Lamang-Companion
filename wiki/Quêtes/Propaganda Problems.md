@@ -1,5 +1,6 @@
 # Problèmes de propagande
-<!-- alias: Problemes de propagande, Propaganda Problems, Gunny, Scierie, Sawmill, Kiu Vongsa -->
+<!-- alias: Problemes de propagande, Propaganda Problems, Gunny -->
+<!-- location: "Scierie, Kiu Vongsa", Sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

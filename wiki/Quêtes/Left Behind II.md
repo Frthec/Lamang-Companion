@@ -1,5 +1,6 @@
 # Abandonné II
-<!-- alias: Abandonne II, Abandonne 2, Abandonné 2, Left Behind II, Left Behind 2, Handshake, Midnight Sapphire -->
+<!-- alias: Abandonne II, Abandonne 2, Abandonné 2, Left Behind II, Left Behind 2, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

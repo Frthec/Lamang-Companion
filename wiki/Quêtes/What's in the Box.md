@@ -1,5 +1,6 @@
 # Qu'y a-t-il dans la boîte
-<!-- alias: Qu'y a-t-il dans la boite, What's in the Box, Whats in the Box, Banshee, Midnight Sapphire -->
+<!-- alias: Qu'y a-t-il dans la boite, What's in the Box, Whats in the Box, Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

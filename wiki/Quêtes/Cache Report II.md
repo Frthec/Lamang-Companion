@@ -1,5 +1,6 @@
 # Rapport de cache II
-<!-- alias: Rapport de cache 2, Cache Report II, Cache Report 2, Gunny, Fort Narith, Scierie, sawmill -->
+<!-- alias: Rapport de cache 2, Cache Report II, Cache Report 2, Gunny -->
+<!-- location: "Fort Narith, Scierie", sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

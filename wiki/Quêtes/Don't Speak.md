@@ -1,5 +1,6 @@
 # Bouche Cousue
-<!-- alias: Don't Speak, Dont Speak, Artisan, Ban Pa -->
+<!-- alias: Don't Speak, Dont Speak, Artisan -->
+<!-- location: Ban Pa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

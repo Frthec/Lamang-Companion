@@ -1,5 +1,6 @@
 # Caméléon - AK-308 (HT)
-<!-- alias: Cameleon - AK-308 (HT), Chameleon - AK-308 (HT), Vulture, Fort Narith -->
+<!-- alias: Cameleon - AK-308 (HT), Chameleon - AK-308 (HT), Vulture -->
+<!-- location: Fort Narith -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

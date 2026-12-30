@@ -1,5 +1,6 @@
 # Rapport de cache III
-<!-- alias: Rapport de cache 3, Cache Report III, Cache Report 3, Gunny, Scierie, sawmill -->
+<!-- alias: Rapport de cache 3, Cache Report III, Cache Report 3, Gunny -->
+<!-- location: Scierie, sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

@@ -1,5 +1,6 @@
 # Première reconnaissance
-<!-- alias: Premiere reconnaissance, First Recon, Handshake, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Premiere reconnaissance, First Recon, Handshake -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

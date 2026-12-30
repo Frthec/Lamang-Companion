@@ -1,5 +1,6 @@
 # Les Bons Outils
-<!-- alias: Tools of the Trade, Artisan, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Tools of the Trade, Artisan -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

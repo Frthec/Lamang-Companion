@@ -1,5 +1,6 @@
 # Qui est aux commandes
-<!-- alias: Who's In Charge, Whos In Charge, Turncoat, Fort Narith -->
+<!-- alias: Who's In Charge, Whos In Charge, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

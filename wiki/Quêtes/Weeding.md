@@ -1,5 +1,6 @@
 # Désherbage
-<!-- alias: Desherbage, Weeding, Handshake, Midnight Sapphire -->
+<!-- alias: Desherbage, Weeding, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

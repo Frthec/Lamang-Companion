@@ -1,5 +1,6 @@
 # Intervention d'urgence
-<!-- alias: Emergency Response, Intervention durgence, Lab Rat, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Emergency Response, Intervention durgence, Lab Rat -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

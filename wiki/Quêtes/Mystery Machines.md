@@ -1,5 +1,6 @@
 # Machines Mystères
-<!-- alias: Machines Mysteres, Machine mystere, Mystery Machines, Lab Rat, YBL-1 -->
+<!-- alias: Machines Mysteres, Machine mystere, Mystery Machines, Lab Rat -->
+<!-- location: YBL-1 -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

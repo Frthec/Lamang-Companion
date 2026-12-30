@@ -1,5 +1,6 @@
 # UNLRA III
-<!-- alias: UNLRA 3, Handshake, Tiger Bay, Ground Zero -->
+<!-- alias: UNLRA 3, Handshake -->
+<!-- location: "Tiger Bay, Ground Zero" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

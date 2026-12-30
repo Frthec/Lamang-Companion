@@ -1,5 +1,6 @@
 # Petit oiseau à terre
-<!-- alias: Petit oiseau a terre, Little Bird Down, Handshake, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Petit oiseau a terre, Little Bird Down, Handshake -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

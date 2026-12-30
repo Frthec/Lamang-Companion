@@ -1,5 +1,6 @@
 # Justicier du centre commercial
-<!-- alias: Mall Vigilante, Handshake, Tiger Bay -->
+<!-- alias: Mall Vigilante, Handshake -->
+<!-- location: Tiger Bay -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

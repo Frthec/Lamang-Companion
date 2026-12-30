@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Hammer,
+  FlaskConical,
   CheckSquare,
   Map as MapIcon,
   Search,
@@ -25,6 +26,7 @@ import {
 } from "./data/hideoutData";
 import { WikiTab } from "./components/WikiTab";
 import { HideoutTab } from "./components/HideoutTab";
+import { ProductionTab } from "./components/ProductionTab";
 import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
 import { SpotlightApp } from "./components/SpotlightApp";
@@ -50,11 +52,13 @@ function MainCompanionApp() {
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<MainTab>("wiki");
+  const [tacmapMounted, setTacmapMounted] = useState(false);
   const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
   const [selectedWikiPath, setSelectedWikiPath] = useState<string | null>(null);
   const [selectedStationId, setSelectedStationId] = useState<string>(
     HIDEOUT_STATIONS[0].id,
   );
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [hideout, setHideout] = useState<HideoutState>(() =>
     normalizeLoadedHideoutState(null),
@@ -69,12 +73,18 @@ function MainCompanionApp() {
     isPortable: false,
   });
 
-  const notify = (msg: string) => {
+  useEffect(() => {
+    if (tab === "tacmap" && !tacmapMounted) {
+      setTacmapMounted(true);
+    }
+  }, [tab, tacmapMounted]);
+
+  const notify = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((cur) => (cur === msg ? null : cur));
     }, 3200);
-  };
+  }, []);
 
   const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
     if (!wikiPath) return;
@@ -98,6 +108,7 @@ function MainCompanionApp() {
       setTab(target.tab);
       if (target.entryPath) setSelectedWikiPath(target.entryPath);
       if (target.stationId) setSelectedStationId(target.stationId);
+      if (target.recipeId) setSelectedRecipeId(target.recipeId);
       if (target.characterId) {
         setConfig((c) => ({ ...c, activeCharacterId: target.characterId! }));
       }
@@ -371,9 +382,11 @@ function MainCompanionApp() {
     notify(`${items.length} matériau(x) ajouté(s) depuis « ${label} » (${activeChar.name})`);
   };
 
-  const openTodoCount = todos.filter(
-    (t) => !t.done && getTodoCharacterId(t) === activeChar.id,
-  ).length;
+  const openTodoCount = useMemo(
+    () =>
+      todos.filter((t) => !t.done && getTodoCharacterId(t) === activeChar.id).length,
+    [todos, activeChar.id],
+  );
 
   return (
     <div className="app-shell">
@@ -394,6 +407,12 @@ function MainCompanionApp() {
               onClick={() => setTab("hideout")}
             >
               <Hammer size={15} /> Repère
+            </button>
+            <button
+              className={`nav-tab ${tab === "production" ? "active" : ""}`}
+              onClick={() => setTab("production")}
+            >
+              <FlaskConical size={15} /> Production
             </button>
             <button
               className={`nav-tab ${tab === "todo" ? "active" : ""}`}
@@ -530,6 +549,21 @@ function MainCompanionApp() {
           />
         </div>
 
+        <div className={`tab-pane ${tab !== "production" ? "hidden" : ""}`}>
+          <ProductionTab
+            hideout={hideout}
+            activeChar={activeChar}
+            wikiPath={config.wikiPath}
+            wikiByName={wikiByName}
+            selectedRecipeId={selectedRecipeId}
+            onOpenWikiEntry={(e) => {
+              setSelectedWikiPath(e.relativePath);
+              setTab("wiki");
+            }}
+            onPushRecipeToTodo={handlePushTotalsToTodo}
+          />
+        </div>
+
         <div className={`tab-pane ${tab !== "todo" ? "hidden" : ""}`}>
           <TodoTab
             todos={todos}
@@ -545,9 +579,9 @@ function MainCompanionApp() {
           />
         </div>
 
-        {/* Reste monté en arrière-plan pour ne jamais recharger GZW TacMap */}
+        {/* Chargé à la première visite puis conservé en arrière-plan pour ne jamais recharger GZW TacMap */}
         <div className={`tab-pane ${tab !== "tacmap" ? "hidden" : ""}`}>
-          <TacMapTab />
+          {tacmapMounted && <TacMapTab />}
         </div>
       </main>
 

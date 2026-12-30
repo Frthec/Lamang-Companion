@@ -1,5 +1,6 @@
 # Recherche de Marché XV
-<!-- alias: Recherche de Marche XV, Recherche de Marché 15, Recherche de Marche 15, Market Research XV, Market Research 15, Vulture, Tiger Bay -->
+<!-- alias: Recherche de Marche XV, Recherche de Marché 15, Recherche de Marche 15, Market Research XV, Market Research 15, Vulture -->
+<!-- location: Tiger Bay -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

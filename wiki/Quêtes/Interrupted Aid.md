@@ -1,5 +1,6 @@
 # Aide interrompue
-<!-- alias: Interrupted Aid, Lab Rat, Pha Lang -->
+<!-- alias: Interrupted Aid, Lab Rat -->
+<!-- location: Pha Lang -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

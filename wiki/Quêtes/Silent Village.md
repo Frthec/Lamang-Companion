@@ -1,5 +1,6 @@
 # Village silencieux
-<!-- alias: Silent Village, Artisan, Scierie, sawmill -->
+<!-- alias: Silent Village, Artisan -->
+<!-- location: Scierie, sawmill -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

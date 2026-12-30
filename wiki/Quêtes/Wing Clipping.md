@@ -1,5 +1,6 @@
 # Couper les ailes
-<!-- alias: Wing Clipping, Handshake, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang, Ground Zero -->
+<!-- alias: Wing Clipping, Handshake -->
+<!-- location: "Aérodrome de Pha Lang, Ground Zero", Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

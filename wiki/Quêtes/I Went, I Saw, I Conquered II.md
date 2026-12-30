@@ -1,5 +1,6 @@
 # Je suis venu, j'ai vu, j'ai vaincu II
-<!-- alias: Je suis venu, j'ai vu, j'ai vaincu 2, I Went, I Saw, I Conquered II, I Went, I Saw, I Conquered 2, Handshake, Scierie, Sawmill -->
+<!-- alias: Je suis venu, j'ai vu, j'ai vaincu 2, I Went, I Saw, I Conquered II, I Went, I Saw, I Conquered 2, Handshake -->
+<!-- location: Scierie, Sawmill -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

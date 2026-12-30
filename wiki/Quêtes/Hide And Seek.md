@@ -1,5 +1,6 @@
 # Cache-cache
-<!-- alias: Hide And Seek, Gunny, Tiger Bay -->
+<!-- alias: Hide And Seek, Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

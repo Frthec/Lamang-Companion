@@ -1,5 +1,6 @@
 # Blanche-Neige
-<!-- alias: Snow White, Artisan, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
+<!-- alias: Snow White, Artisan -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

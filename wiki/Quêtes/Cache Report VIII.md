@@ -1,5 +1,6 @@
 # Rapport de cache VIII
-<!-- alias: Rapport de cache 8, Cache Report VIII, Cache Report 8, Gunny, Lagon Bleu, Blue Lagoon -->
+<!-- alias: Rapport de cache 8, Cache Report VIII, Cache Report 8, Gunny -->
+<!-- location: Lagon bleu, Lagon Bleu, Blue Lagoon -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

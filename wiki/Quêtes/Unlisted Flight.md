@@ -1,5 +1,6 @@
 # Un Vol Non Déclaré
-<!-- alias: Un Vol Non Declare, Unlisted Flight, Lab Rat, Scierie, Sawmill -->
+<!-- alias: Un Vol Non Declare, Unlisted Flight, Lab Rat -->
+<!-- location: Scierie, Sawmill -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

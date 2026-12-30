@@ -1,5 +1,6 @@
 # Caméléon - SVD Dragunov (SW)
-<!-- alias: Cameleon - SVD Dragunov (SW), Chameleon - SVD Dragunov (SW), Artisan, Tiger Bay -->
+<!-- alias: Cameleon - SVD Dragunov (SW), Chameleon - SVD Dragunov (SW), Artisan -->
+<!-- location: Tiger Bay -->
 
 ## Toujours à Tiger Bay mais il a changer de place
 

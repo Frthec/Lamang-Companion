@@ -1,5 +1,6 @@
 # Livraison contrôlée V
-<!-- alias: Livraison controlee V, Livraison contrôlée 5, Livraison controlee 5, Controlled Delivery V, Controlled Delivery 5, Banshee, Scierie, Sawmill -->
+<!-- alias: Livraison controlee V, Livraison contrôlée 5, Livraison controlee 5, Controlled Delivery V, Controlled Delivery 5, Banshee -->
+<!-- location: Scierie, Sawmill -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

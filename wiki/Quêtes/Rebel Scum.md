@@ -1,5 +1,6 @@
 # Racailles rebelles
-<!-- alias: Rebel Scum, Handshake, YBL-1 -->
+<!-- alias: Rebel Scum, Handshake -->
+<!-- location: YBL-1 -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

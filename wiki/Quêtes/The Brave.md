@@ -1,5 +1,6 @@
 # Les braves
-<!-- alias: braves, The Brave, Lab Rat, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: braves, The Brave, Lab Rat -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

@@ -1,5 +1,6 @@
 # Recherche de Marché
-<!-- alias: Recherche de Marche, Market Research, Vulture, Ban Pa -->
+<!-- alias: Recherche de Marche, Market Research, Vulture -->
+<!-- location: Ban Pa -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

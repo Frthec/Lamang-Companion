@@ -1,5 +1,6 @@
 # Doux petits mensonges
-<!-- alias: Sweet Little Lies, Handshake, Fort Narith, Midnight Sapphire, Tiger Bay -->
+<!-- alias: Sweet Little Lies, Handshake -->
+<!-- location: "Fort Narith, Midnight Sapphire, Tiger Bay" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

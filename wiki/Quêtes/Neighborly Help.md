@@ -1,5 +1,6 @@
 # Relations de Bon Voisinage
-<!-- alias: Neighborly Help, Gunny, Fort Narith -->
+<!-- alias: Neighborly Help, Gunny -->
+<!-- location: Fort Narith -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

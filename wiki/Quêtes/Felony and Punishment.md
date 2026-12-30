@@ -1,5 +1,6 @@
 # Crime et châtiment
-<!-- alias: Crime et chatiment, Felony and Punishment, Handshake, Banshee, Midnight Sapphire -->
+<!-- alias: Crime et chatiment, Felony and Punishment, Handshake, Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

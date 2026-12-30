@@ -1,5 +1,6 @@
 # Mauvaise Came
-<!-- alias: Bad Batch, Ban Pa-->
+<!-- alias: Bad Batch -->
+<!-- location: Ban Pa -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

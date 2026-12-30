@@ -1,5 +1,6 @@
 # Invités indésirables
-<!-- alias: Invites indesirables, Uninvited Guests, Turncoat, Ban Pa -->
+<!-- alias: Invites indesirables, Uninvited Guests, Turncoat -->
+<!-- location: Ban Pa -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

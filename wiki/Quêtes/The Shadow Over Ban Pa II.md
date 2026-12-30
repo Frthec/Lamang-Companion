@@ -1,5 +1,6 @@
 # L'ombre sur Ban Pa II
-<!-- alias: L'ombre sur Ban Pa 2, ombre sur Ban Pa II, The Shadow Over Ban Pa II, The Shadow Over Ban Pa 2, Handshake, Ban Pa -->
+<!-- alias: L'ombre sur Ban Pa 2, ombre sur Ban Pa II, The Shadow Over Ban Pa II, The Shadow Over Ban Pa 2, Handshake -->
+<!-- location: Ban Pa -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

@@ -1,5 +1,6 @@
 # Grande entrée
-<!-- alias: Grande entree, Big Entrance, Gunny, Tiger Bay -->
+<!-- alias: Grande entree, Big Entrance, Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

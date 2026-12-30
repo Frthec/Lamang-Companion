@@ -1,5 +1,6 @@
 # Mission d'observation
-<!-- alias: Observation Duty, Gunny, Fort Narith -->
+<!-- alias: Observation Duty, Gunny -->
+<!-- location: Fort Narith -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

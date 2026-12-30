@@ -1,5 +1,6 @@
 # Retrouvé
-<!-- alias: Retrouve, Lost and Found, Lab Rat, Artisan, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Retrouve, Lost and Found, Lab Rat, Artisan -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 
