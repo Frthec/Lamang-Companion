@@ -31,6 +31,9 @@
     "vite": "^6.0.3",
     "wait-on": "^8.0.1"
   },
+  "overrides": {
+    "yauzl": "^3.3.1"
+  },
   "build": {
     "appId": "com.gzw.companion",
     "productName": "GZW Companion",
