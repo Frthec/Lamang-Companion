@@ -7,6 +7,43 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function isSafeImageSrc(rawSrc: string): boolean {
+  const src = rawSrc.trim();
+  if (!src) return false;
+  if (/^(?:wiki-asset:|https?:)/i.test(src)) return true;
+  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i.test(src)) {
+    return true;
+  }
+  return false;
+}
+
+function sanitizeRawImgTag(attrs: string): string {
+  const allowed: Record<string, string> = {};
+  const attrRe = /\b(src|alt|title|width|height)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+  let m: RegExpExecArray | null;
+  while ((m = attrRe.exec(attrs)) !== null) {
+    const key = m[1].toLowerCase();
+    const val = (m[2] ?? m[3] ?? m[4] ?? "").trim();
+    if (key === "width" || key === "height") {
+      if (/^\d{1,4}(?:px|%)?$/.test(val)) {
+        allowed[key] = val;
+      }
+    } else {
+      allowed[key] = val;
+    }
+  }
+  if (!allowed.src || !isSafeImageSrc(allowed.src)) {
+    return "";
+  }
+  const parts = [`src="${escapeHtml(allowed.src)}"`];
+  if (allowed.alt !== undefined) parts.push(`alt="${escapeHtml(allowed.alt)}"`);
+  if (allowed.title !== undefined) parts.push(`title="${escapeHtml(allowed.title)}"`);
+  if (allowed.width !== undefined) parts.push(`width="${escapeHtml(allowed.width)}"`);
+  if (allowed.height !== undefined) parts.push(`height="${escapeHtml(allowed.height)}"`);
+  parts.push('loading="lazy"', 'decoding="async"');
+  return `<img ${parts.join(" ")} />`;
+}
+
 function stripHtmlComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "");
 }
@@ -19,18 +56,24 @@ function renderInline(text: string): string {
     return `\u0000P${idx}\u0000`;
   };
 
-  let s = text;
-  // Raw <img> tags (ajout lazy/async sans altérer la qualité)
-  s = s.replace(/<img\b([^>]*)>/gi, (_m, attrs: string) => {
-    let next = attrs;
-    if (!/\bloading\s*=/i.test(next)) next += ' loading="lazy"';
-    if (!/\bdecoding\s*=/i.test(next)) next += ' decoding="async"';
-    return hold(`<img${next}>`);
-  });
+  // Strip null bytes so user text cannot forge internal placeholder tokens
+  let s = text.replace(/\u0000/g, "");
+
+  // Inline code FIRST so backticks protect links, wiki links, and HTML snippets
+  s = s.replace(/`([^`]+)`/g, (_m, code: string) => hold(`<code>${escapeHtml(code)}</code>`));
+
+  // Raw <img> tags — strict attribute whitelist (blocks onerror/onload XSS)
+  s = s.replace(/<img\b([^>]*)>/gi, (_m, attrs: string) => hold(sanitizeRawImgTag(attrs)));
+
   // Markdown images ![alt](url)
-  s = s.replace(/!\[([^\]]*)\]\(([^)\n]+)\)/g, (_m, alt: string, url: string) =>
-    hold(`<img src="${escapeHtml(url.trim())}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" />`),
-  );
+  s = s.replace(/!\[([^\]]*)\]\(([^)\n]+)\)/g, (_m, alt: string, url: string) => {
+    const trimmed = url.trim();
+    if (!isSafeImageSrc(trimmed)) return hold(escapeHtml(alt));
+    return hold(
+      `<img src="${escapeHtml(trimmed)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" />`,
+    );
+  });
+
   // Wiki links [[Page]] or [[Dossier/Page|Texte]]
   s = s.replace(/(?<!!)\[\[([^\]\n]+)\]\]/g, (_m, inner: string) => {
     const [rawTarget, customLabel] = inner.split("|");
@@ -40,6 +83,7 @@ function renderInline(text: string): string {
       `<a href="#" class="wiki-internal-link" data-wiki-target="${escapeHtml("wiki:" + target)}">${escapeHtml(label)}</a>`,
     );
   });
+
   // Markdown links [label](target) — external vs internal wiki page
   s = s.replace(/(?<!!)\[([^\]]+)\]\(([^)\n]+)\)/g, (_m, label: string, rawUrl: string) => {
     const url = rawUrl.trim();
@@ -55,18 +99,54 @@ function renderInline(text: string): string {
       `<a href="#" class="wiki-internal-link" data-wiki-target="${escapeHtml(url.split("#")[0].trim())}">${escapeHtml(label)}</a>`,
     );
   });
-  // Inline code
-  s = s.replace(/`([^`]+)`/g, (_m, code: string) => hold(`<code>${escapeHtml(code)}</code>`));
 
   s = escapeHtml(s);
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
 
-  return s.replace(/\u0000P(\d+)\u0000/g, (_m, i: string) => placeholders[Number(i)]);
+  return s.replace(/\u0000P(\d+)\u0000/g, (_m, i: string) => placeholders[Number(i)] ?? "");
 }
 
 function parseCells(line: string): string[] {
-  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells: string[] = [];
+  let current = "";
+  let inCode = false;
+  let wikiDepth = 0;
+
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === "\\" && trimmed[i + 1] === "|") {
+      current += "|";
+      i++;
+      continue;
+    }
+    if (ch === "`") {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+    if (!inCode && ch === "[" && trimmed[i + 1] === "[") {
+      wikiDepth++;
+      current += "[[";
+      i++;
+      continue;
+    }
+    if (!inCode && wikiDepth > 0 && ch === "]" && trimmed[i + 1] === "]") {
+      wikiDepth--;
+      current += "]]";
+      i++;
+      continue;
+    }
+    if (!inCode && wikiDepth === 0 && ch === "|") {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
 }
 
 export function markdownToHtml(rawMarkdown: string): string {
@@ -201,7 +281,9 @@ export function evaluateMathExpression(raw: string): {
   if (!/\d/.test(cleaned)) return null;
 
   try {
-    const jsExpr = cleaned.replace(/\^/g, "**");
+    // Normalize leading zeros on integer tokens (e.g. "08 + 2" -> "8 + 2") so strict mode doesn't reject octals
+    const normalized = cleaned.replace(/(^|[^0-9.])0+(\d+)/g, "$1$2");
+    const jsExpr = normalized.replace(/\^/g, "**");
     // Safe: regex above guarantees only digits and arithmetic operators
     const result = Function(`"use strict"; return (${jsExpr});`)();
     if (typeof result !== "number" || !Number.isFinite(result)) return null;

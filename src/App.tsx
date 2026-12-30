@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Hammer,
@@ -31,7 +31,7 @@ import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
 import { SpotlightApp } from "./components/SpotlightApp";
 import { SettingsModal } from "./components/SettingsModal";
-import { matchesShortcut } from "./utils/shortcuts";
+import { isEditableEventTarget, matchesShortcut } from "./utils/shortcuts";
 
 export function App() {
   if (window.location.hash === "#spotlight") {
@@ -64,10 +64,11 @@ function MainCompanionApp() {
     normalizeLoadedHideoutState(null),
   );
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
-    currentVersion: "1.0.0",
-    releaseUrl: "https://github.com/Frthec/gzw-companion-fr/releases",
+    currentVersion: "0.1.0",
+    releaseUrl: "https://github.com/Frthec/Lamang-Companion/releases",
     canAutoInstall: false,
     isPackaged: false,
     isPortable: false,
@@ -81,9 +82,21 @@ function MainCompanionApp() {
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => {
-      setToast((cur) => (cur === msg ? null : cur));
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
     }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
@@ -110,7 +123,16 @@ function MainCompanionApp() {
       if (target.stationId) setSelectedStationId(target.stationId);
       if (target.recipeId) setSelectedRecipeId(target.recipeId);
       if (target.characterId) {
-        setConfig((c) => ({ ...c, activeCharacterId: target.characterId! }));
+        setConfig((c) => {
+          const matched = (c.characters || DEFAULT_CHARACTERS).find(
+            (ch) => ch.id === target.characterId,
+          );
+          return {
+            ...c,
+            activeCharacterId: target.characterId!,
+            mode: matched?.mode ?? c.mode,
+          };
+        });
       }
     });
     const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
@@ -135,6 +157,10 @@ function MainCompanionApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (settingsOpen) return;
+      if (document.querySelector(".modal-backdrop, .lightbox")) return;
+      if (isEditableEventTarget(e.target) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        return;
+      }
       const sc = config.shortcuts || DEFAULT_SHORTCUTS;
       if (matchesShortcut(e, sc.spotlightLocal)) {
         e.preventDefault();
@@ -151,6 +177,9 @@ function MainCompanionApp() {
       } else if (matchesShortcut(e, sc.tabTacmap)) {
         e.preventDefault();
         setTab("tacmap");
+      } else if (matchesShortcut(e, sc.tabProduction || DEFAULT_SHORTCUTS.tabProduction)) {
+        e.preventDefault();
+        setTab("production");
       } else if (matchesShortcut(e, sc.toggleMode)) {
         e.preventDefault();
         handleCycleCharacter();
@@ -237,15 +266,6 @@ function MainCompanionApp() {
       );
     } else {
       notify("Raccourcis clavier mis à jour !");
-    }
-  };
-
-  const handlePickWikiDir = async () => {
-    const dir = await window.gzw.pickWikiDir();
-    if (dir) {
-      setConfig((c) => ({ ...c, wikiPath: dir }));
-      await loadWorkspaceData(dir);
-      notify("Dossier wiki chargé !");
     }
   };
 
@@ -346,15 +366,22 @@ function MainCompanionApp() {
       if (existingIdx >= 0) {
         const prev = updated[existingIdx];
         const nextSources: Record<string, number> = {
+          ...(prev.sources ??
+            (prev.note && prev.note !== label
+              ? { [prev.note]: prev.target }
+              : !prev.note
+                ? { Manuel: prev.target }
+                : {})),
           [label]: req.qty,
         };
-        const nextCurrent = Math.min(prev.current, req.qty);
+        const nextTarget = Object.values(nextSources).reduce((sum, v) => sum + v, 0);
+        const nextCurrent = Math.min(prev.current, nextTarget);
         updated[existingIdx] = {
           ...prev,
           title: normTitle,
           current: nextCurrent,
-          target: req.qty,
-          done: nextCurrent >= req.qty,
+          target: nextTarget,
+          done: nextCurrent >= nextTarget,
           sources: nextSources,
           note: formatSourcesNote(nextSources),
           relativeEntryPath: prev.relativeEntryPath ?? wikiMatch?.relativePath,

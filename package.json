@@ -84,7 +84,7 @@
       {
         "provider": "github",
         "owner": "Frthec",
-        "repo": "gzw-companion-fr"
+        "repo": "Lamang-Companion"
       }
     ],
     "extraResources": [
@@ -95,13 +95,14 @@
           "**/*",
           "!todo.json",
           "!hideout.json",
-          "!config.json"
+          "!config.json",
+          "!production-quests.json"
         ]
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Frthec/gzw-companion-fr.git"
+    "url": "https://github.com/Frthec/Lamang-Companion.git"
   }
 }

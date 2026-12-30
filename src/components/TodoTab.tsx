@@ -125,8 +125,17 @@ export function TodoTab({
   };
 
   const clearDone = () => {
-    onSaveTodos(todos.filter((t) => !t.done));
-    notify("Tâches terminées supprimées");
+    if (filterMode === "CURRENT") {
+      onSaveTodos(
+        todos.filter(
+          (t) => !(t.done && getTodoCharacterId(t) === activeChar.id),
+        ),
+      );
+      notify(`Tâches terminées supprimées (${activeChar.name})`);
+    } else {
+      onSaveTodos(todos.filter((t) => !t.done));
+      notify("Toutes les tâches terminées ont été supprimées");
+    }
   };
 
   return (

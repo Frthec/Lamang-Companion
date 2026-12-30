@@ -841,14 +841,20 @@ export function normalizeLoadedHideoutState(
           | undefined;
         if (entry && typeof entry === "object") {
           const maxLvl = st.levels.length;
-          const lvl = Math.max(0, Math.min(maxLvl, Number(entry.level) || 0));
+          const rawLvl = Number(entry.level);
+          const lvl = Math.max(
+            0,
+            Math.min(maxLvl, Number.isFinite(rawLvl) ? Math.floor(rawLvl) : 0),
+          );
           const collected: Record<string, number> = {};
           if (entry.collected && typeof entry.collected === "object") {
             for (const [k, v] of Object.entries(entry.collected)) {
               const frKey = normalizeHideoutItemName(k);
+              const rawQty = Number(v);
+              const safeQty = Number.isFinite(rawQty) ? Math.floor(rawQty) : 0;
               collected[frKey] = Math.max(
                 collected[frKey] || 0,
-                Math.max(0, Number(v) || 0),
+                Math.max(0, safeQty),
               );
             }
           }

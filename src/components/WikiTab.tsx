@@ -213,6 +213,18 @@ export function WikiTab({
     };
   }, [selectedEntry]);
 
+  useEffect(() => {
+    if (!zoomImg) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setZoomImg(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomImg]);
+
   const linkedEntries = useMemo(() => {
     const seen = new Set<string>();
     const resolved: WikiEntryMeta[] = [];
@@ -225,7 +237,15 @@ export function WikiTab({
           .split("/")
           .pop()
           ?.replace(/\.(md|markdown|txt)$/i, "");
-        if (base) match = byName.get(decodeURIComponent(base).toLowerCase());
+        if (base) {
+          let decoded = base;
+          try {
+            decoded = decodeURIComponent(base);
+          } catch {
+            // ignore malformed percent-encoding
+          }
+          match = byName.get(decoded.toLowerCase());
+        }
       }
       if (
         match &&

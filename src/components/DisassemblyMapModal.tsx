@@ -216,13 +216,9 @@ export function DisassemblyMapModal({
   const runFilterScript = () => {
     const wv = webviewRef.current;
     if (!wv || typeof wv.executeJavaScript !== "function") return;
-    wv.executeJavaScript(AUTO_FILTER_SCRIPT)
-      .then(() => {
-        setFilterStatus("applied");
-      })
-      .catch(() => {
-        // Ignorer si la page est en cours de navigation
-      });
+    wv.executeJavaScript(AUTO_FILTER_SCRIPT).catch(() => {
+      // Ignorer si la page est en cours de navigation
+    });
   };
 
   // Appliquer le filtre automatique dès que la carte est prête
@@ -250,7 +246,7 @@ export function DisassemblyMapModal({
       wv.removeEventListener("did-start-loading", handleStartLoading);
       wv.removeEventListener("did-stop-loading", handleStopLoading);
     };
-  }, [activeRegionIdx]);
+  }, []);
 
   const handleSelectRegion = (idx: number) => {
     setActiveRegionIdx(idx);

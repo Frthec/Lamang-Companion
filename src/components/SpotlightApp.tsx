@@ -66,6 +66,7 @@ const NORMALIZED_RECIPES = PRODUCTION_RECIPES.map((r) => ({
 
 export function SpotlightApp() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const loadedWikiPathRef = useRef<string>("");
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -81,26 +82,31 @@ export function SpotlightApp() {
     const active = chars.find((c) => c.id === cfg.activeCharacterId) ?? chars[0];
     setActiveChar(active);
     if (cfg.wikiPath && cfg.wikiPath !== loadedWikiPathRef.current) {
+      const prevLoaded = loadedWikiPathRef.current;
       loadedWikiPathRef.current = cfg.wikiPath;
-      const [scanned, td, ho] = await Promise.all([
-        window.gzw.scanWiki(cfg.wikiPath),
-        window.gzw.loadTodos(cfg.wikiPath),
-        window.gzw.loadHideout(cfg.wikiPath),
-      ]);
-      setEntries(scanned);
-      setTodos(td);
-      setHideout(normalizeLoadedHideoutState(ho, chars.map((c) => c.id)));
+      try {
+        const [scanned, td, ho] = await Promise.all([
+          window.gzw.scanWiki(cfg.wikiPath),
+          window.gzw.loadTodos(cfg.wikiPath),
+          window.gzw.loadHideout(cfg.wikiPath),
+        ]);
+        setEntries(scanned);
+        setTodos(td);
+        setHideout(normalizeLoadedHideoutState(ho, chars.map((c) => c.id)));
+      } catch {
+        loadedWikiPathRef.current = prevLoaded;
+      }
     }
   };
 
   useEffect(() => {
     document.body.classList.add("spotlight-body");
-    window.gzw.getConfig().then(loadForConfig);
+    window.gzw.getConfig().then(loadForConfig).catch(() => {});
     const unsubFocus = window.gzw.onSpotlightFocus(() => {
       setQuery("");
       setSelectedIdx(0);
       if (!loadedWikiPathRef.current) {
-        window.gzw.getConfig().then(loadForConfig);
+        window.gzw.getConfig().then(loadForConfig).catch(() => {});
       }
       setTimeout(() => inputRef.current?.focus(), 20);
     });
@@ -109,7 +115,7 @@ export function SpotlightApp() {
       setHideout(normalizeLoadedHideoutState(next)),
     );
     const unsubCfg = window.gzw.onConfigUpdated((cfg) => {
-      loadForConfig(cfg);
+      loadForConfig(cfg).catch(() => {});
     });
     return () => {
       unsubFocus();
@@ -326,15 +332,24 @@ export function SpotlightApp() {
     setSelectedIdx(0);
   }, [query]);
 
+  useEffect(() => {
+    const container = resultsRef.current;
+    if (!container) return;
+    const activeEl = container.children[selectedIdx] as HTMLElement | undefined;
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [selectedIdx]);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
       window.gzw.hideSpotlight();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
+      if (results.length === 0) return;
       setSelectedIdx((i) => Math.min(results.length - 1, i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      if (results.length === 0) return;
       setSelectedIdx((i) => Math.max(0, i - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -377,24 +392,33 @@ export function SpotlightApp() {
           </span>
         </div>
 
-        <div className="spotlight-results">
-          {results.map((item, idx) => (
+        <div className="spotlight-results" ref={resultsRef}>
+          {results.length === 0 ? (
             <div
-              key={item.id}
-              className={`spotlight-row ${idx === selectedIdx ? "active" : ""}`}
-              onMouseEnter={() => setSelectedIdx(idx)}
-              onClick={() => item.action()}
+              className="list-item-sub"
+              style={{ padding: "22px 16px", textAlign: "center", fontSize: 13 }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                {renderIcon(item.kind)}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
-                  <div className="list-item-sub">{item.subtitle}</div>
-                </div>
-              </div>
-              {item.badge && <span className="tag tag-amber">{item.badge}</span>}
+              Aucun résultat pour « {query.trim()} ».
             </div>
-          ))}
+          ) : (
+            results.map((item, idx) => (
+              <div
+                key={item.id}
+                className={`spotlight-row ${idx === selectedIdx ? "active" : ""}`}
+                onMouseEnter={() => setSelectedIdx(idx)}
+                onClick={() => item.action()}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  {renderIcon(item.kind)}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
+                    <div className="list-item-sub">{item.subtitle}</div>
+                  </div>
+                </div>
+                {item.badge && <span className="tag tag-amber">{item.badge}</span>}
+              </div>
+            ))
+          )}
         </div>
 
         <div className="spotlight-footer">

@@ -352,7 +352,7 @@ export function HideoutTab({
                   return (
                     <button
                       key={st.id}
-                      className={`list-item ${st.id === station.id ? "selected" : ""}`}
+                      className={`list-item ${!activeTotalView && st.id === station.id ? "selected" : ""}`}
                       onClick={() => onSelectStation(st.id)}
                     >
                       <div className="list-item-title">

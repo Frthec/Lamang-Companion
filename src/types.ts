@@ -48,6 +48,7 @@ export interface AppShortcuts {
   tabHideout: string;
   tabTodo: string;
   tabTacmap: string;
+  tabProduction: string;
   toggleMode: string;
   openSettings: string;
 }
@@ -59,6 +60,7 @@ export const DEFAULT_SHORTCUTS: AppShortcuts = {
   tabHideout: "Ctrl+2",
   tabTodo: "Ctrl+3",
   tabTacmap: "Ctrl+4",
+  tabProduction: "Ctrl+5",
   toggleMode: "Ctrl+M",
   openSettings: "Ctrl+,",
 };

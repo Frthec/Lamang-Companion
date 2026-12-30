@@ -14,11 +14,11 @@ Application de bureau pour **Gray Zone Warfare**, avec **Spotlight flottant** en
 - **To-Do multi-personnages** : regroupement automatique des matériaux identiques, synchronisée avec le Repère, le Wiki et la Production.
 - **GZW TacMap intégré** : onglet navigateur persistant sur `https://gzwtacmap.com` (tes marqueurs, filtres et ta faction restent sauvegardés et la carte ne se recharge pas quand tu changes d'onglet).
 - **Spotlight flottant (`Alt + Espace` global ou `Ctrl + K` dans l'app)** : recherche instantanée de fiches Wiki, d'établis du Repère et de recettes/démontages de Production (y compris par matériau, quête ou zone de spawn), choix de l'écran d'affichage + **calculatrice intégrée** (`45000 + 35000`, `12 * 3`, etc.).
-- **Multi-personnages, raccourcis & mises à jour** : jusqu'à **4 profils** indépendants (nom, mode **PvE / PvP**, faction **LRI / Mithras / Crimson**, bascule rapide `Ctrl + M`), raccourcis clavier entièrement personnalisables (`Ctrl + ,`) et mises à jour automatiques depuis [GitHub Releases](https://github.com/Frthec/gzw-companion-fr/releases) (auto-installation sur Linux AppImage & Windows NSIS, ou version Windows Portable).
+- **Multi-personnages, raccourcis & mises à jour** : jusqu'à **4 profils** indépendants (nom, mode **PvE / PvP**, faction **LRI / Mithras / Crimson**, bascule rapide `Ctrl + M`), raccourcis clavier entièrement personnalisables (`Ctrl + ,`) et mises à jour automatiques depuis [GitHub Releases](https://github.com/Frthec/Lamang-Companion/releases) (auto-installation sur Linux AppImage & Windows NSIS, ou version Windows Portable).
 
 ## Téléchargement
 
-Télécharge directement la dernière version (Linux `AppImage`, Windows `Setup` ou `Portable`) depuis les [Releases GitHub](https://github.com/Frthec/gzw-companion-fr/releases).
+Télécharge directement la dernière version (Linux `AppImage`, Windows `Setup` ou `Portable`) depuis les [Releases GitHub](https://github.com/Frthec/Lamang-Companion/releases).
 
 ## Raccourci Spotlight sur Linux Wayland
 
