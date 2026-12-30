@@ -1,7 +1,8 @@
 {
-  "name": "gzw-companion",
+  "name": "lamang-companion",
   "version": "0.1.0",
   "description": "Compagnon Gray Zone Warfare : Wiki local, Repère (Hideout), To-Do PvE/PvP, GZW TacMap intégré et Spotlight",
+  "license": "GPL-3.0-only",
   "main": "electron/main.cjs",
   "scripts": {
     "dev:vite": "vite",
@@ -35,8 +36,8 @@
     "yauzl": "^3.3.1"
   },
   "build": {
-    "appId": "com.gzw.companion",
-    "productName": "GZW Companion",
+    "appId": "com.lamang.companion",
+    "productName": "Lamang Companion",
     "files": [
       "dist/**/*",
       "electron/**/*"
@@ -46,7 +47,7 @@
         "AppImage"
       ],
       "category": "Game",
-      "artifactName": "GZW-Companion.AppImage"
+      "artifactName": "Lamang-Companion.AppImage"
     },
     "win": {
       "target": [
@@ -68,7 +69,7 @@
       "output": "release"
     },
     "portable": {
-      "artifactName": "GZW-Companion-Portable.exe"
+      "artifactName": "Lamang-Companion-Portable.exe"
     },
     "nsis": {
       "oneClick": false,

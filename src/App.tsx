@@ -393,7 +393,7 @@ function MainCompanionApp() {
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand">
-            <Crosshair size={18} /> GZW COMPANION
+            <Crosshair size={18} /> LAMANG COMPANION
           </div>
           <nav className="nav-tabs">
             <button

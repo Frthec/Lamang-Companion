@@ -1,4 +1,4 @@
-# GZW Companion (Electron — Linux & Windows)
+# Lamang Companion (Electron — Linux & Windows)
 
 Application de bureau pour **Gray Zone Warfare**, avec **Spotlight flottant** en jeu.
 
@@ -25,5 +25,11 @@ Télécharge directement la dernière version (Linux `AppImage`, Windows `Setup`
 Si `Alt + Espace` est intercepté par ton environnement Wayland (KDE, GNOME, Hyprland), crée un raccourci système personnalisé qui exécute :
 
 ```bash
-/chemin/vers/GZW-Companion.AppImage --toggle-spotlight
+/chemin/vers/Lamang-Companion.AppImage --toggle-spotlight
 ```
+
+## Licence & mentions
+
+Le code source de **Lamang Companion** est distribué sous licence **GNU GPL v3.0** — voir le fichier [LICENSE](LICENSE) pour plus de détails.
+
+**Lamang Companion** est un projet communautaire non officiel, non affilié ni approuvé par **MADFINGER Games**. Les marques, noms, données et images issus de **Gray Zone Warfare** restent la propriété exclusive de MADFINGER Games et ne sont pas couverts par la licence GPL-3.0. Les outils tiers consultés ou référencés (`gzwtacmap.com`, `gzwitems.com`) appartiennent à leurs auteurs respectifs.

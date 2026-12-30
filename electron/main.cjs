@@ -81,6 +81,35 @@ function getDataFilePath(_wikiPath, filename) {
   return path.join(userDataDir, filename);
 }
 
+function migrateLegacyUserData() {
+  try {
+    const appDataDir = app.getPath("appData");
+    const currentDir = app.getPath("userData");
+    const legacyDirs = ["gzw-companion", "GZW Companion"]
+      .map((name) => path.join(appDataDir, name))
+      .filter((dir) => path.resolve(dir) !== path.resolve(currentDir));
+    const filesToMigrate = [
+      "config.json",
+      TODO_FILENAME,
+      HIDEOUT_FILENAME,
+      PRODUCTION_QUESTS_FILENAME,
+    ];
+    for (const legacyDir of legacyDirs) {
+      if (!fs.existsSync(legacyDir)) continue;
+      fs.mkdirSync(currentDir, { recursive: true });
+      for (const file of filesToMigrate) {
+        const src = path.join(legacyDir, file);
+        const dst = path.join(currentDir, file);
+        if (fs.existsSync(src) && !fs.existsSync(dst)) {
+          fs.copyFileSync(src, dst);
+        }
+      }
+    }
+  } catch {
+    // ignore migration errors
+  }
+}
+
 let cachedConfig = null;
 
 function loadConfig() {
@@ -203,7 +232,7 @@ function createMainWindow() {
     minHeight: 640,
     show: false,
     backgroundColor: "#0d0f12",
-    title: "GZW Companion",
+    title: "Lamang Companion",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -634,6 +663,7 @@ if (!gotLock) {
       }
     });
 
+    migrateLegacyUserData();
     const cfg = loadConfig();
     if (cfg.wikiPath) {
       scanWikiDirectoryAsync(cfg.wikiPath).catch(() => {});
@@ -883,7 +913,7 @@ if (!gotLock) {
         const res = await net.fetch(GITHUB_API_LATEST, {
           headers: {
             Accept: "application/vnd.github+json",
-            "User-Agent": "GZW-Companion-Updater",
+            "User-Agent": "Lamang-Companion-Updater",
           },
         });
         if (res.status === 404) {

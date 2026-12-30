@@ -1,4 +1,4 @@
-name: Release GZW Companion (Linux & Windows)
+name: Release Lamang Companion (Linux & Windows)
 
 on:
   push:

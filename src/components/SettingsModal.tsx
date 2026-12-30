@@ -28,7 +28,7 @@ const SHORTCUT_FIELDS: {
   {
     key: "spotlightLocal",
     label: "Spotlight (dans l'application)",
-    description: "Raccourci interne quand la fenêtre GZW Companion est active",
+    description: "Raccourci interne quand la fenêtre Lamang Companion est active",
   },
   {
     key: "tabWiki",
