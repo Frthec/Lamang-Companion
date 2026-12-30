@@ -1,5 +1,6 @@
 # Combattant de la liberté
-<!-- alias: Combattant de la liberte, Freedom Fighter, Gunny, Hunter Paradise -->
+<!-- alias: Combattant de la liberte, Freedom Fighter, Gunny -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

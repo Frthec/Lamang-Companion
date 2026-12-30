@@ -1,5 +1,6 @@
 # Coup de Balai II
-<!-- alias: Coup de Balai 2, Combat Sweep II, Combat Sweep 2, Handshake, Scierie, sawmill -->
+<!-- alias: Coup de Balai 2, Combat Sweep II, Combat Sweep 2, Handshake -->
+<!-- location: Scierie, sawmill -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

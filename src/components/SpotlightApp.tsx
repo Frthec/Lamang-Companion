@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Calculator, BookOpen, Hammer, CheckSquare, Map as MapIcon } from "lucide-react";
+import {
+  Search,
+  Calculator,
+  BookOpen,
+  Hammer,
+  FlaskConical,
+  CheckSquare,
+  Map as MapIcon,
+} from "lucide-react";
 import { DEFAULT_CHARACTERS, type CharacterProfile, type TodoItem, type WikiEntryMeta } from "../types";
 import {
   HIDEOUT_STATIONS,
@@ -9,12 +17,19 @@ import {
   createEmptyCharacterHideout,
   type HideoutState,
 } from "../data/hideoutData";
+import {
+  PRODUCTION_RECIPES,
+  PRODUCTION_CATEGORY_LABELS,
+  computeRecipeEconomics,
+  formatUsd,
+  getDisassemblyTacMapRegions,
+} from "../data/productionData";
 import { evaluateMathExpression } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
 
 interface SpotlightItem {
   id: string;
-  kind: "calc" | "wiki" | "hideout" | "todo" | "tacmap";
+  kind: "calc" | "wiki" | "hideout" | "production" | "todo" | "tacmap";
   title: string;
   subtitle: string;
   badge?: string;
@@ -25,6 +40,28 @@ const NORMALIZED_STATIONS = HIDEOUT_STATIONS.map((st) => ({
   station: st,
   normName: normalizeSearch(st.name),
   normRoom: normalizeSearch(st.room),
+}));
+
+const NORMALIZED_RECIPES = PRODUCTION_RECIPES.map((r) => ({
+  recipe: r,
+  econ: computeRecipeEconomics(r),
+  searchBlob: normalizeSearch(
+    [
+      r.nameFr,
+      r.nameEn,
+      r.room,
+      PRODUCTION_CATEGORY_LABELS[r.category],
+      r.unlockTask || "",
+      r.sourceLocation || "",
+      ...getDisassemblyTacMapRegions(r.sourceLocation).flatMap(
+        (reg) => reg.aliases ?? [],
+      ),
+      ...r.materials.flatMap((m) => [m.frName, m.enName]),
+      ...r.outputs.flatMap((o) => [o.frName, o.enName]),
+      "production",
+      r.category === "ws_disassembly" ? "demontage" : "",
+    ].join(" "),
+  ),
 }));
 
 export function SpotlightApp() {
@@ -114,6 +151,18 @@ export function SpotlightApp() {
             }),
         },
         {
+          id: "tab-production",
+          kind: "production",
+          title: "Production",
+          subtitle: `Recettes, démontage (${PRODUCTION_RECIPES.length}) et arbres de quêtes`,
+          badge: "Onglet",
+          action: () =>
+            window.gzw.openFromSpotlight({
+              tab: "production",
+              characterId: activeChar.id,
+            }),
+        },
+        {
           id: "tab-todo",
           kind: "todo",
           title: "To-Do",
@@ -198,6 +247,39 @@ export function SpotlightApp() {
       });
     }
 
+    // 3b. Production & Démontage (nom FR/EN, matériau, récompense, lieu FR/EN)
+    const queryTokens = normQ.split(/\s+/).filter(Boolean);
+    for (const { recipe: r, econ, searchBlob } of NORMALIZED_RECIPES) {
+      let ok = true;
+      for (const tok of queryTokens) {
+        if (!searchBlob.includes(tok)) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      const isDis = r.category === "ws_disassembly";
+      const priceStr = econ.outputValue !== null ? formatUsd(econ.outputValue) : "Outil";
+      const subtitleParts = [
+        PRODUCTION_CATEGORY_LABELS[r.category],
+        r.sourceLocation || null,
+        priceStr,
+      ].filter(Boolean);
+      items.push({
+        id: `prod-${r.id}`,
+        kind: "production",
+        title: r.nameEn !== r.nameFr ? `${r.nameFr} (${r.nameEn})` : r.nameFr,
+        subtitle: subtitleParts.join(" • "),
+        badge: isDis ? "Démontage" : "Production",
+        action: () =>
+          window.gzw.openFromSpotlight({
+            tab: "production",
+            recipeId: r.id,
+            characterId: activeChar.id,
+          }),
+      });
+    }
+
     // 4. To-Do ouverte
     for (const t of openTodos) {
       if (
@@ -266,6 +348,8 @@ export function SpotlightApp() {
         return <Calculator size={17} color="#22c55e" />;
       case "hideout":
         return <Hammer size={17} color="#f59e0b" />;
+      case "production":
+        return <FlaskConical size={17} color="#10b981" />;
       case "todo":
         return <CheckSquare size={17} color="#38bdf8" />;
       case "tacmap":

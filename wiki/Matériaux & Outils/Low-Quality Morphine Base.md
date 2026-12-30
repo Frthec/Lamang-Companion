@@ -8,8 +8,9 @@
 ## Description
 Une base de morphine de faible qualité extraite de gomme d'opium. La présence d'impuretés limite son utilisation aux procédés de production de base, mais elle peut servir de base à des solutions de morgine de mauvaise qualité.
 
-## Ingrédient
+<!-- ## Ingrédient
 
 [Gomme d'opium](../gzw-wiki/Opium Gum.md) x1
 [Chaux de Jardin](../gzw-wiki/Garden Lime.md) x1
 
+--!>

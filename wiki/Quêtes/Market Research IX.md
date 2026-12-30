@@ -1,5 +1,6 @@
 # Recherche de Marché IX
-<!-- alias: Recherche de Marche IX, Recherche de Marché 9, Recherche de Marche 9, Market Research IX, Market Research 9, Vulture, Scierie, Sawmill -->
+<!-- alias: Recherche de Marche IX, Recherche de Marché 9, Recherche de Marche 9, Market Research IX, Market Research 9, Vulture -->
+<!-- location: Scierie, Sawmill -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

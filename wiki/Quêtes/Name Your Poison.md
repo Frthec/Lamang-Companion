@@ -1,5 +1,6 @@
 # Choisissez votre poison
-<!-- alias: Name Your Poison, Turncoat, Fort Narith -->
+<!-- alias: Name Your Poison, Turncoat -->
+<!-- location: Fort Narith -->
 <!-- liens: ../Marchands/Banshee.md, ../Armes/AK-15.md -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)

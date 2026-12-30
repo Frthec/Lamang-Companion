@@ -1,5 +1,6 @@
 # Coucou Submergé
-<!-- alias: Sunken Bird, Coucou Submergé, Gunny, YBL-1 -->
+<!-- alias: Sunken Bird, Coucou Submergé, Gunny -->
+<!-- location: YBL-1 -->
 
 ![Downed LAF Heli.png](../images/Downed%20LAF%20Heli.png)
 

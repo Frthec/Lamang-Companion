@@ -1,5 +1,6 @@
 # Livraison contrôlée VIII
-<!-- alias: Livraison controlee VIII, Livraison contrôlée 8, Livraison controlee 8, Controlled Delivery VIII, Controlled Delivery 8, Banshee, Tiger Bay -->
+<!-- alias: Livraison controlee VIII, Livraison contrôlée 8, Livraison controlee 8, Controlled Delivery VIII, Controlled Delivery 8, Banshee -->
+<!-- location: Tiger Bay -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

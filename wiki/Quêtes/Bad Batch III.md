@@ -1,5 +1,6 @@
 # Mauvaise Came III
-<!-- alias: Bad Batch III, YBL-1-->
+<!-- alias: Bad Batch III -->
+<!-- location: YBL-1 -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

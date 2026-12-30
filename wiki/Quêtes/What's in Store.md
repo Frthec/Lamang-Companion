@@ -1,5 +1,6 @@
 # Ce qui nous attend
-<!-- alias: What's in Store, Whats in Store, Gunny, Tiger Bay -->
+<!-- alias: What's in Store, Whats in Store, Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

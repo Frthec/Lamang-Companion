@@ -1,5 +1,6 @@
 # À la recherche du changement
-<!-- alias: Seeker of Change, a la recherche du changement, Lab Rat, Fort Narith -->
+<!-- alias: Seeker of Change, a la recherche du changement, Lab Rat -->
+<!-- location: Fort Narith -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

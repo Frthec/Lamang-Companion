@@ -1,5 +1,6 @@
 # Casque bleu
-<!-- alias: Peacekeeper, Lab Rat, Tiger Bay -->
+<!-- alias: Peacekeeper, Lab Rat -->
+<!-- location: Tiger Bay -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

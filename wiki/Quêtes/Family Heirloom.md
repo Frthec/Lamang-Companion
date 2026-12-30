@@ -1,5 +1,6 @@
 # Bijoux de Famille
-<!-- alias: Family Heirloom, Turncoat, Fort Narith -->
+<!-- alias: Family Heirloom, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

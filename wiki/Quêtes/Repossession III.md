@@ -1,5 +1,6 @@
 # Saisie III
-<!-- alias: Saisie 3, Repossession III, Repossession 3, Turncoat, Kiu Vongsa -->
+<!-- alias: Saisie 3, Repossession III, Repossession 3, Turncoat -->
+<!-- location: Kiu Vongsa -->
 
 ![Key-Type6.png](../images/Key-Type6.png)
 

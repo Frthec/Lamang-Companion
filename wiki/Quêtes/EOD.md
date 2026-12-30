@@ -1,5 +1,6 @@
 # Déminage
-<!-- alias: Deminage, EOD, Banshee, Scierie, Sawmill -->
+<!-- alias: Deminage, EOD, Banshee -->
+<!-- location: Scierie, Sawmill -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

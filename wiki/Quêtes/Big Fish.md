@@ -1,5 +1,6 @@
 # Gros poisson
-<!-- alias: Big Fish, Handshake, Midnight Sapphire -->
+<!-- alias: Big Fish, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

@@ -1,5 +1,6 @@
 # Recherche de Marché VII
-<!-- alias: Recherche de Marche VII, Recherche de Marché 7, Recherche de Marche 7, Market Research VII, Market Research 7, Vulture, Scierie, Sawmill -->
+<!-- alias: Recherche de Marche VII, Recherche de Marché 7, Recherche de Marche 7, Market Research VII, Market Research 7, Vulture -->
+<!-- location: Scierie, Sawmill -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

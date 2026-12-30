@@ -1,5 +1,6 @@
 # Des tonnes de tonneaux
-<!-- alias: Muddy Buddy, Handshake, Pha Lang -->
+<!-- alias: Muddy Buddy, Handshake -->
+<!-- location: Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

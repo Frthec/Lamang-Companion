@@ -1,5 +1,6 @@
 # Le facteur sonne toujours deux fois
-<!-- alias: facteur sonne toujours deux fois, Postman Rings Twice, Lab Rat, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Midnight Sapphire -->
+<!-- alias: facteur sonne toujours deux fois, Postman Rings Twice, Lab Rat -->
+<!-- location: "Aérodrome de Pha Lang, Midnight Sapphire", Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

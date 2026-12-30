@@ -1,5 +1,6 @@
 # Recherche de Marché XII
-<!-- alias: Recherche de Marche XII, Recherche de Marché 12, Recherche de Marche 12, Market Research XII, Market Research 12, Vulture, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Recherche de Marche XII, Recherche de Marché 12, Recherche de Marche 12, Market Research XII, Market Research 12, Vulture -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

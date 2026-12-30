@@ -1,5 +1,6 @@
 # Sombres Fantasmes 
-<!-- alias: Deepest, Darkest Fantasies, Handshake, Midnight Sapphire -->
+<!-- alias: Deepest, Darkest Fantasies, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

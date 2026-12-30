@@ -1,5 +1,6 @@
 # Balade à Fort Narith
-<!-- alias: Balade a Fort Narith, Fort Narith Stroll, Handshake, Fort Narith -->
+<!-- alias: Balade a Fort Narith, Fort Narith Stroll, Handshake -->
+<!-- location: Fort Narith -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

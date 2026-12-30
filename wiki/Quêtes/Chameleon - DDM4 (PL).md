@@ -1,5 +1,6 @@
 # Caméléon - DDM4 (PL)
-<!-- alias: Cameleon - DDM4 (PL), Chameleon - DDM4 (PL), Gunny, Fort Narith -->
+<!-- alias: Cameleon - DDM4 (PL), Chameleon - DDM4 (PL), Gunny -->
+<!-- location: Fort Narith -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

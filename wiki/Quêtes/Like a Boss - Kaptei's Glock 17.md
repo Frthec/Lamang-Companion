@@ -1,5 +1,6 @@
 # C'est Qui le Boss - Glock 17 de Kaptei
-<!-- alias: Like a Boss - Kaptei's Glock 17, Like a Boss - Kapteis Glock 17, Cest Qui le Boss - Glock 17 de Kaptei, Gunny, Scierie, Sawmill -->
+<!-- alias: Like a Boss - Kaptei's Glock 17, Like a Boss - Kapteis Glock 17, Cest Qui le Boss - Glock 17 de Kaptei, Gunny -->
+<!-- location: Scierie, Sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

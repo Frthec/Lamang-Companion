@@ -11,4 +11,3 @@ Un simple alcool largement utilisé comme solvant et comme matière première ch
 ## Emplacement
 * Loose loot
 
-## Production

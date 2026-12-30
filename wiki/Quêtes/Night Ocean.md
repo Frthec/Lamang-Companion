@@ -1,5 +1,6 @@
 # Océan nocturne
-<!-- alias: Ocean nocturne, Night Ocean, Artisan, Lagon bleu, Blue Lagoon -->
+<!-- alias: Ocean nocturne, Night Ocean, Artisan -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Malo Luangrath.png](../images/Malo%20Luangrath.png)
 

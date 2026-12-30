@@ -1,5 +1,6 @@
 # Le nettoyeur
-<!-- alias: nettoyeur, The Cleaner, Handshake, Fort Narith, Nam Thaven, YBL-1 -->
+<!-- alias: nettoyeur, The Cleaner, Handshake -->
+<!-- location: "Fort Narith, Nam Thaven, YBL-1" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

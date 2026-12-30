@@ -1,5 +1,6 @@
 # UNLRA
-<!-- alias: Handshake, Tiger Bay -->
+<!-- alias: Handshake -->
+<!-- location: Tiger Bay -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

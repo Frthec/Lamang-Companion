@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld("gzw", {
   saveTodos: (wikiPath, items) => ipcRenderer.invoke("todos:save", wikiPath, items),
   loadHideout: (wikiPath) => ipcRenderer.invoke("hideout:load", wikiPath),
   saveHideout: (wikiPath, state) => ipcRenderer.invoke("hideout:save", wikiPath, state),
+  loadProductionQuests: (wikiPath) => ipcRenderer.invoke("productionQuests:load", wikiPath),
+  saveProductionQuests: (wikiPath, state) => ipcRenderer.invoke("productionQuests:save", wikiPath, state),
   toggleSpotlight: () => ipcRenderer.invoke("spotlight:toggle"),
   hideSpotlight: () => ipcRenderer.invoke("spotlight:hide"),
   openFromSpotlight: (target) => ipcRenderer.invoke("spotlight:openTarget", target),
@@ -35,6 +37,11 @@ contextBridge.exposeInMainWorld("gzw", {
     const fn = (_e, state) => cb(state);
     ipcRenderer.on("hideout:updated", fn);
     return () => ipcRenderer.removeListener("hideout:updated", fn);
+  },
+  onProductionQuestsUpdated: (cb) => {
+    const fn = (_e, state) => cb(state);
+    ipcRenderer.on("productionQuests:updated", fn);
+    return () => ipcRenderer.removeListener("productionQuests:updated", fn);
   },
   onConfigUpdated: (cb) => {
     const fn = (_e, cfg) => cb(cfg);

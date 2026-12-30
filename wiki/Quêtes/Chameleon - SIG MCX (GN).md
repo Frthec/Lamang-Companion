@@ -1,5 +1,6 @@
 # Caméléon - SIG MCX (GN)
-<!-- alias: Cameleon - SIG MCX (GN), Chameleon - SIG MCX (GN), Banshee, Midnight Sapphire -->
+<!-- alias: Cameleon - SIG MCX (GN), Chameleon - SIG MCX (GN), Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

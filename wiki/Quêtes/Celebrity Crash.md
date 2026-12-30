@@ -1,5 +1,6 @@
 # Paparazzi
-<!-- alias: Celebrity Crash, Handshake, Midnight Sapphire -->
+<!-- alias: Celebrity Crash, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

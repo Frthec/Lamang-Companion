@@ -1,5 +1,6 @@
 # Faux positif
-<!-- alias: False Positive, Lab Rat, Pha Lang Airfield, Aérodrome de Pha Lang, Aerodrome de Pha Lang -->
+<!-- alias: False Positive, Lab Rat -->
+<!-- location: Aérodrome de Pha Lang, Pha Lang Airfield, Aerodrome de Pha Lang -->
 
 ![Farmer's Diary.png](../images/Farmer%27s%20Diary.png)
 

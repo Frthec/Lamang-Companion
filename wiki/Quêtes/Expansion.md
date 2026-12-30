@@ -1,5 +1,6 @@
 # Expansion
-<!-- alias: Gunny, YBL-1 -->
+<!-- alias: Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

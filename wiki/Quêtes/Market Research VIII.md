@@ -1,5 +1,6 @@
 # Recherche de Marché VIII
-<!-- alias: Recherche de Marche VIII, Recherche de Marché 8, Recherche de Marche 8, Market Research VIII, Market Research 8, Vulture, Scierie, Sawmill -->
+<!-- alias: Recherche de Marche VIII, Recherche de Marché 8, Recherche de Marche 8, Market Research VIII, Market Research 8, Vulture -->
+<!-- location: Scierie, Sawmill -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

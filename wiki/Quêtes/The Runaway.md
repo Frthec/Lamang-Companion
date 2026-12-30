@@ -1,5 +1,6 @@
 # Les fugitifs
-<!-- alias: fugitifs, The Runaway, Lab Rat, Lagon bleu, Blue Lagoon -->
+<!-- alias: fugitifs, The Runaway, Lab Rat -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

@@ -10,12 +10,3 @@ Une hormone peptidique qui stimule la croissance tissulaire, la synthèse des pr
 
 ## Emplacement
 * Loose loot
-
-## Fabrication
-{| class="fandom-table ft-fix"
-!1x Empty Autoinjector+1x Human Growth Hormone
-!→
-!1 second
-!→
-!1x HpR 3-S
-|}

@@ -1,5 +1,6 @@
 # Qui Vole là?
-<!-- alias: What Comes Up, Qui Vole la?, Handshake, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
+<!-- alias: What Comes Up, Qui Vole la?, Handshake -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

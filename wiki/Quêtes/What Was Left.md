@@ -1,5 +1,6 @@
 # Ce qui Restait
-<!-- alias: What Was Left, Banshee, Lagon bleu, Blue Lagoon -->
+<!-- alias: What Was Left, Banshee -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

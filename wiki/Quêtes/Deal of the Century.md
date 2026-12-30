@@ -1,5 +1,6 @@
 # L'affaire du siècle
-<!-- alias: L'affaire du siecle, affaire du siecle, Deal of the Century, Banshee, Fort Narith -->
+<!-- alias: L'affaire du siecle, affaire du siecle, Deal of the Century, Banshee -->
+<!-- location: Fort Narith -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,5 +1,6 @@
 # Roi du carrefour
-<!-- alias: roi du carrefour, King of the Crossroads, Handshake, Blue Lagoon, Lagon Bleu -->
+<!-- alias: roi du carrefour, King of the Crossroads, Handshake -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

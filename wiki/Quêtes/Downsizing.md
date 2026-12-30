@@ -1,5 +1,6 @@
 # Dégraissement
-<!-- alias: Degraissement, Downsizing, Turncoat, Fort Narith -->
+<!-- alias: Degraissement, Downsizing, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

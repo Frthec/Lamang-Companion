@@ -1,5 +1,6 @@
 # Luxe inaccessible
-<!-- alias: Unattainable Luxury, Handshake, Ban Pa -->
+<!-- alias: Unattainable Luxury, Handshake -->
+<!-- location: Ban Pa -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

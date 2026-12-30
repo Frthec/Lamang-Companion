@@ -1,5 +1,6 @@
 # Mauvaise Came IV
-<!-- alias: Bad Batch IV, Scierie, Sawmill-->
+<!-- alias: Bad Batch IV -->
+<!-- location: Scierie, Sawmill -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

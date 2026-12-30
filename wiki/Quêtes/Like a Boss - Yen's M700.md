@@ -1,5 +1,6 @@
 # C'est Qui le Boss - M700 de Yen
-<!-- alias: Like a Boss - Yen's M700, Like a Boss - Yens M700, Cest Qui le Boss - M700 de Yen, Banshee, Midnight Sapphire -->
+<!-- alias: Like a Boss - Yen's M700, Like a Boss - Yens M700, Cest Qui le Boss - M700 de Yen, Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

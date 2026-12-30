@@ -1,5 +1,6 @@
 # Crash
-<!-- alias: Banshee, Midnight Sapphire -->
+<!-- alias: Banshee -->
+<!-- location: Midnight Sapphire -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

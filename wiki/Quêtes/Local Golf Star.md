@@ -1,5 +1,6 @@
 # Star locale du golf
-<!-- alias: Local Golf Star, Turncoat, Midnight Sapphire -->
+<!-- alias: Local Golf Star, Turncoat -->
+<!-- location: Midnight Sapphire -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

@@ -1,5 +1,6 @@
 # L'horreur de Ban Pa
-<!-- alias: horreur de Ban Pa, The Ban Pa Horror, Handshake, Artisan, Ban Pa -->
+<!-- alias: horreur de Ban Pa, The Ban Pa Horror, Handshake, Artisan -->
+<!-- location: Ban Pa -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

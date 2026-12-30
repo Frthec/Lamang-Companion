@@ -1,5 +1,6 @@
 # Caméléon - G3 (ZH)
-<!-- alias: Cameleon - G3 (ZH), Chameleon - G3 (ZH), Artisan, Northern Reach -->
+<!-- alias: Cameleon - G3 (ZH), Chameleon - G3 (ZH), Artisan -->
+<!-- location: Northern Reach -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Négoce de narcotiques
-<!-- alias: Negoce de narcotiques, Narcotic Bargain, Turncoat, Tiger Bay -->
+<!-- alias: Negoce de narcotiques, Narcotic Bargain, Turncoat -->
+<!-- location: Tiger Bay -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

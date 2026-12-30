@@ -1,5 +1,6 @@
 # Étude de marché VI
-<!-- alias: Etude de marche VI, Étude de marché 6, Etude de marche 6, Market Research VI, Market Research 6, Vulture, Fort Narith -->
+<!-- alias: Etude de marche VI, Étude de marché 6, Etude de marche 6, Market Research VI, Market Research 6, Vulture -->
+<!-- location: Fort Narith -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

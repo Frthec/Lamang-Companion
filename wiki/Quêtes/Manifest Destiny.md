@@ -1,5 +1,6 @@
 # Destinée manifeste
-<!-- alias: Destinee manifeste, Manifest Destiny, Handshake, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
+<!-- alias: Destinee manifeste, Manifest Destiny, Handshake -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

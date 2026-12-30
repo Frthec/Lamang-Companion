@@ -1,5 +1,6 @@
 # Saisie IX
-<!-- alias: Saisie 9, Repossession IX, Repossession 9, Turncoat, Tiger Bay -->
+<!-- alias: Saisie 9, Repossession IX, Repossession 9, Turncoat -->
+<!-- location: Tiger Bay -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

@@ -1,5 +1,6 @@
 # Voix lointaine
-<!-- alias: Distant Voice, Lab Rat, Vulture, Ground Zero -->
+<!-- alias: Distant Voice, Lab Rat, Vulture -->
+<!-- location: Ground Zero -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

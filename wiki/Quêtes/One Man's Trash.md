@@ -1,5 +1,6 @@
 # Tout à un Prix
-<!-- alias: Tout a un Prix, One Man's Trash, One Mans Trash, Turncoat, Lagon bleu, Blue Lagoon -->
+<!-- alias: Tout a un Prix, One Man's Trash, One Mans Trash, Turncoat -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

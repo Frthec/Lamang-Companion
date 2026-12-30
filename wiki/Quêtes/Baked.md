@@ -1,5 +1,6 @@
 # Enfarinés
-<!-- alias: Enfarines, Baked, Banshee, Tiger Bay -->
+<!-- alias: Enfarines, Baked, Banshee -->
+<!-- location: Tiger Bay -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

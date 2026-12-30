@@ -3,8 +3,6 @@
 
 ![ATM Hacking Tool inspect.png](../images/ATM%20Hacking%20Tool%20inspect.png)
 
-![ATM to Hack.png](../images/ATM%20to%20Hack.png)
-
 **Outil de piratage ATM** (ATMHack) est un objet dans *Gray Zone Warfare*.
 
 ## Description
@@ -17,4 +15,4 @@ Un émulateur de carte à puce associé à un ordinateur de poche utilisé pour 
 ## Notes:
 * Un est nécessaire pour effectuer ATM Hacks. L'article est consommé lors de l'utilisation.
 
-Fichier:ATM vers Hack.png.Exemple d'un distributeur qui peut être piraté.
+![ATM to Hack.png](../images/ATM%20to%20Hack.png)

@@ -1,5 +1,6 @@
 # Plan B
-<!-- alias: Handshake, Scierie, sawmill -->
+<!-- alias: Handshake -->
+<!-- location: Scierie, sawmill -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

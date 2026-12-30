@@ -1,5 +1,6 @@
 # Livraison contrôlée
-<!-- alias: Livraison controlee, Controlled Delivery, Banshee, Lagon bleu, Blue Lagoon -->
+<!-- alias: Livraison controlee, Controlled Delivery, Banshee -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

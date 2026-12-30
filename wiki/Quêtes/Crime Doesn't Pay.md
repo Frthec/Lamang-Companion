@@ -1,5 +1,6 @@
 # Le crime ne paie pas
-<!-- alias: crime ne paie pas, Crime Doesn't Pay, Crime Doesnt Pay, Artisan, Midnight Sapphire, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: crime ne paie pas, Crime Doesn't Pay, Crime Doesnt Pay, Artisan -->
+<!-- location: "Midnight Sapphire, Hunter's Paradise", Hunters Paradise -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Dernier recours
-<!-- alias: Last Resort, Handshake, Midnight Sapphire -->
+<!-- alias: Last Resort, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

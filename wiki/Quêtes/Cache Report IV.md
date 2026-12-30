@@ -1,5 +1,6 @@
 # Rapport de cache IV
-<!-- alias: Rapport de cache 4, Cache Report IV, Cache Report 4, Gunny, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Rapport de cache 4, Cache Report IV, Cache Report 4, Gunny -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

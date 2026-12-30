@@ -1,5 +1,6 @@
 # Coup de Pouce
-<!-- alias: Helping Hand, Handshake, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Helping Hand, Handshake -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

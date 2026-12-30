@@ -1,5 +1,6 @@
 # Mauvaise Came II
-<!-- alias: Bad Batch II, Lagon Bleu, Blue Lagoon-->
+<!-- alias: Bad Batch II -->
+<!-- location: Lagon bleu, Lagon Bleu, Blue Lagoon -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,5 +1,6 @@
 # Négociateur
-<!-- alias: negociateur, negociateur, The Negotiator, Gunny, YBL-1 -->
+<!-- alias: negociateur, negociateur, The Negotiator, Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

@@ -1,5 +1,6 @@
 # La voie de la révolte
-<!-- alias: La voie de la revolte, Revolutionary Road, Handshake, YBL-1 -->
+<!-- alias: La voie de la revolte, Revolutionary Road, Handshake -->
+<!-- location: YBL-1 -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

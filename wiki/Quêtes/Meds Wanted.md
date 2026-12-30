@@ -1,5 +1,6 @@
 # Besoin de Médocs
-<!-- alias: Besoin de Medocs, Meds Wanted, Lab Rat, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: Besoin de Medocs, Meds Wanted, Lab Rat -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

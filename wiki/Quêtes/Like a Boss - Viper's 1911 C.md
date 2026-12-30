@@ -1,5 +1,6 @@
 # C'est Qui le Boss - 1911 C de Viper
-<!-- alias: Like a Boss - Viper's 1911 C, Like a Boss - Vipers 1911 C, Cest Qui le Boss - 1911 C de Viper, Vulture, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
+<!-- alias: Like a Boss - Viper's 1911 C, Like a Boss - Vipers 1911 C, Cest Qui le Boss - 1911 C de Viper, Vulture -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

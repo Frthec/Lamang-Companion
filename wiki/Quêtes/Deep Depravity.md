@@ -1,5 +1,6 @@
 # Dépravation profonde
-<!-- alias: Depravation profonde, Deep Depravity, Banshee, YBL-1 -->
+<!-- alias: Depravation profonde, Deep Depravity, Banshee -->
+<!-- location: YBL-1 -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,5 +1,6 @@
 # Plus on est de fous
-<!-- alias: The More the Merrier, Handshake, Fort Narith -->
+<!-- alias: The More the Merrier, Handshake -->
+<!-- location: Fort Narith -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

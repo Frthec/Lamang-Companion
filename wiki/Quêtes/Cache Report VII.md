@@ -1,5 +1,6 @@
 # Rapport de cache VII
-<!-- alias: Rapport de cache 7, Cache Report VII, Cache Report 7, Gunny, Tiger Bay -->
+<!-- alias: Rapport de cache 7, Cache Report VII, Cache Report 7, Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

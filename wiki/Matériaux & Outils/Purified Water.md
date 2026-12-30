@@ -11,4 +11,3 @@ Eau purifiée par ébullition et condensation pour éliminer les impuretés. Non
 ## Emplacement
 * Loose loot
 
-## Production

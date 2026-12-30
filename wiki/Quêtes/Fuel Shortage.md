@@ -1,5 +1,6 @@
 # Pénurie de carburant
-<!-- alias: Penurie de carburant, Fuel Shortage, Gunny, Scierie, Sawmill -->
+<!-- alias: Penurie de carburant, Fuel Shortage, Gunny -->
+<!-- location: Scierie, Sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

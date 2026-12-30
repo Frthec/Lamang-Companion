@@ -1,5 +1,6 @@
 # L'Arroseur Arrosé
-<!-- alias: Hustling the Hustler, LArroseur Arrose, Arroseur Arrose, Handshake, Fort Narith, YBL-1 -->
+<!-- alias: Hustling the Hustler, LArroseur Arrose, Arroseur Arrose, Handshake -->
+<!-- location: "Fort Narith, YBL-1" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

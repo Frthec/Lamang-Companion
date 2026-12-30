@@ -11,13 +11,3 @@ Une base de morphine partiellement purifiée avec moins d'impuretés, ce qui la 
 ## Emplacement
 * Loose loot
 
-## Production
-Peut être produit au laboratoire après la fin de la tâche Raffiner le processus à partir de Lab Rat
-{| class="fandom-table ft-fix"
-|-
-| x1Opium Gum+ x1Garden Lime+ x3Ammonium Chloride+ x1Purified Water
-|→
-|Laboratory2 hours
-|→
-| x1Medium-Quality Morphine Base
-|}

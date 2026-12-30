@@ -1,5 +1,6 @@
 # Ramasse-Miettes
-<!-- alias: Crumb Collector, Ramasse Miettes, Lab Rat, Tiger Bay -->
+<!-- alias: Crumb Collector, Ramasse Miettes, Lab Rat -->
+<!-- location: Tiger Bay -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

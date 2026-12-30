@@ -1,5 +1,6 @@
 # Cargaison Volée
-<!-- alias: Cargaison Volee, Nicked Shipment, Gunny, Hunter Paradise, Hunter's Paradise -->
+<!-- alias: Cargaison Volee, Nicked Shipment, Gunny -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

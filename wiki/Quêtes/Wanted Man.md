@@ -1,5 +1,6 @@
 # Avis de Recherche
-<!-- alias: Wanted Man, Gunny, Fort Narith -->
+<!-- alias: Wanted Man, Gunny -->
+<!-- location: Fort Narith -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

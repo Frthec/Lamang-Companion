@@ -1,5 +1,6 @@
 # Fixer des limites
-<!-- alias: Line in the sand, Gunny, Ban Pa -->
+<!-- alias: Line in the sand, Gunny -->
+<!-- location: Ban Pa -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

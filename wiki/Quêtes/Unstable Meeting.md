@@ -1,5 +1,6 @@
 # Rencontre instable
-<!-- alias: Unstable Meeting, Banshee, YBL-1 -->
+<!-- alias: Unstable Meeting, Banshee -->
+<!-- location: YBL-1 -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,11 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, PlusCircle, Link2, ArrowLeft } from "lucide-react";
+import { BookOpen, PlusCircle, Link2, ArrowLeft, MapPin } from "lucide-react";
 import type { WikiEntryMeta, CharacterProfile } from "../types";
 import { markdownToHtml } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
 
 const ITEM_HEIGHT = 57; // 54px hauteur de ligne + 3px d'espacement
 const OVERSCAN = 15;
+
+function getPrimaryLocation(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith('"')) {
+    const endQuote = trimmed.indexOf('"', 1);
+    if (endQuote > 1) {
+      return trimmed.slice(1, endQuote).trim();
+    }
+  }
+  return trimmed.split(",")[0].trim();
+}
 
 interface WikiTabProps {
   entries: WikiEntryMeta[];
@@ -307,10 +319,27 @@ export function WikiTab({
           <>
             <div className="wiki-header">
               <div>
-                <div style={{ fontSize: 12, color: "var(--accent)", fontWeight: 700 }}>
-                  {selectedEntry.category}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    marginBottom: 6,
+                  }}
+                >
+                  <span className="tag tag-amber">
+                    <BookOpen size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+                    {selectedEntry.category}
+                  </span>
+                  {selectedEntry.location && (
+                    <span className="tag" title={selectedEntry.location.replace(/"/g, "")}>
+                      <MapPin size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+                      {getPrimaryLocation(selectedEntry.location)}
+                    </span>
+                  )}
                 </div>
-                <h1 style={{ margin: "4px 0 0", fontSize: 24 }}>{selectedEntry.name}</h1>
+                <h1 style={{ margin: 0, fontSize: 24 }}>{selectedEntry.name}</h1>
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 {history.length > 0 && (

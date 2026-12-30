@@ -1,5 +1,6 @@
 # L'Arnaqueur
-<!-- alias: arnaqueur, The Trickster, Lab Rat, Ban Pa -->
+<!-- alias: arnaqueur, The Trickster, Lab Rat -->
+<!-- location: Ban Pa -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

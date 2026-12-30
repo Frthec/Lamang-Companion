@@ -1,5 +1,6 @@
 # Lettres du Lamang
-<!-- alias: Letters from Lamang, Turncoat, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Letters from Lamang, Turncoat -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

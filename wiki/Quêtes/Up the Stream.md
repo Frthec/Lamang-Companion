@@ -1,5 +1,6 @@
 # Au Détour de la Rivière
-<!-- alias: Up the Stream, Au Detour de la Riviere, Lab Rat, Scierie, Sawmill -->
+<!-- alias: Up the Stream, Au Detour de la Riviere, Lab Rat -->
+<!-- location: Scierie, Sawmill -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

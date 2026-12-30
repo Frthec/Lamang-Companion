@@ -1,5 +1,6 @@
 # Objet inestimables
-<!-- alias: Priceless Possessions, Handshake, Midnight Sapphire -->
+<!-- alias: Priceless Possessions, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

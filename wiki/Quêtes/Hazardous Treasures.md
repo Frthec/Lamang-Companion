@@ -1,5 +1,6 @@
 # Trésors dangereux
-<!-- alias: Tresors dangereux, Hazardous Treasures, Handshake, Scierie, Sawmill, Ban Pa, Hunter's Paradise, Hunters Paradise, Lagon bleu, Blue Lagoon, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang, YBL-1 -->
+<!-- alias: Tresors dangereux, Hazardous Treasures, Handshake -->
+<!-- location: "Scierie, Ban Pa, Hunter's Paradise, Lagon bleu, Aérodrome de Pha Lang, YBL-1", Sawmill, Hunters Paradise, Blue Lagoon, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

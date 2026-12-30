@@ -1,5 +1,6 @@
 # Rapport de cache
-<!-- alias: Cache Report, Rapport de cache 1, Cache Report 1, Cache Report I, Rapport de cache I, Gunny, YBL-1 -->
+<!-- alias: Cache Report, Rapport de cache 1, Cache Report 1, Cache Report I, Rapport de cache I, Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

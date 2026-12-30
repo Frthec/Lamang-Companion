@@ -1,5 +1,6 @@
 # Ce qui reste
-<!-- alias: What Remains, Lab Rat, Tiger Bay -->
+<!-- alias: What Remains, Lab Rat -->
+<!-- location: Tiger Bay -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

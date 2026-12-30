@@ -1,5 +1,6 @@
 # La balance
-<!-- alias: balance, The Snitch, Turncoat, Tiger Bay -->
+<!-- alias: balance, The Snitch, Turncoat -->
+<!-- location: Tiger Bay -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

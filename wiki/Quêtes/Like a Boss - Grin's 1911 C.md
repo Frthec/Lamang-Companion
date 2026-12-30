@@ -1,5 +1,6 @@
 # C'est Qui le Boss - 1911 C de Grin
-<!-- alias: Like a Boss - Grin's 1911 C, Like a Boss - Grins 1911 C, Cest Qui le Boss - 1911 C de Grin, Vulture, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Like a Boss - Grin's 1911 C, Like a Boss - Grins 1911 C, Cest Qui le Boss - 1911 C de Grin, Vulture -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

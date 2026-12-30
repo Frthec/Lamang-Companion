@@ -1,5 +1,6 @@
 # Premier Assassinat
-<!-- alias: First Hit, Handshake, Pha Lang, Kiu Vongsa, Nam Thaven -->
+<!-- alias: First Hit, Handshake -->
+<!-- location: "Pha Lang, Kiu Vongsa, Nam Thaven" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

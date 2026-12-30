@@ -1,5 +1,6 @@
 # C'est dans l'eau II
-<!-- alias: C'est dans l'eau 2, It's in the Water II, It's in the Water 2, Its in the Water II, Lab Rat, Ban Pa -->
+<!-- alias: C'est dans l'eau 2, It's in the Water II, It's in the Water 2, Its in the Water II, Lab Rat -->
+<!-- location: Ban Pa -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

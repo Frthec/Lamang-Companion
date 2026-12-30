@@ -11,6 +11,7 @@ interface NormalizedWikiEntry {
   name: string;
   fr: string;
   aliases: string;
+  location: string;
   cat: string;
   combined: string;
 }
@@ -23,14 +24,16 @@ function getNormalizedEntry(entry: WikiEntryMeta): NormalizedWikiEntry {
   const name = normalizeSearch(entry.name);
   const fr = normalizeSearch(entry.frenchTitle || "");
   const aliases = normalizeSearch(entry.aliases || "");
+  const location = normalizeSearch((entry.location || "").replace(/"/g, ""));
   const cat = normalizeSearch(entry.category);
   const body = normalizeSearch(entry.searchText || "");
   cached = {
     name,
     fr,
     aliases,
+    location,
     cat,
-    combined: `${name} ${fr} ${aliases} ${cat} ${body}`,
+    combined: `${name} ${fr} ${aliases} ${location} ${cat} ${body}`,
   };
   normalizedCache.set(entry, cached);
   return cached;
@@ -52,12 +55,12 @@ function scoreNormalized(
   if (norm.name === fullQuery || norm.fr === fullQuery) score += 200;
   else if (norm.name.startsWith(fullQuery) || norm.fr.startsWith(fullQuery)) score += 120;
   else if (norm.name.includes(fullQuery) || norm.fr.includes(fullQuery)) score += 80;
-  else if (norm.aliases.includes(fullQuery)) score += 60;
+  else if (norm.aliases.includes(fullQuery) || norm.location.includes(fullQuery)) score += 60;
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
     if (norm.name.includes(tok) || norm.fr.includes(tok)) score += 25;
-    else if (norm.aliases.includes(tok)) score += 18;
+    else if (norm.aliases.includes(tok) || norm.location.includes(tok)) score += 18;
     else if (norm.cat.includes(tok)) score += 8;
     else score += 2;
   }

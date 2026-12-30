@@ -1,5 +1,6 @@
 # Trop près du soleil
-<!-- alias: Trop pres du soleil, Too Close to the Sun, Lab Rat, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
+<!-- alias: Trop pres du soleil, Too Close to the Sun, Lab Rat -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

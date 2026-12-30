@@ -1,5 +1,6 @@
 # Si près du but
-<!-- alias: Si pres du but, So Close, Lab Rat, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Si pres du but, So Close, Lab Rat -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

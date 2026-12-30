@@ -1,5 +1,6 @@
 # Agent double
-<!-- alias: Double Agent, Turncoat, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Double Agent, Turncoat -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

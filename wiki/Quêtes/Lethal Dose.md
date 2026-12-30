@@ -1,5 +1,6 @@
 # Dose Létale
-<!-- alias: Lethal Dose, Dose Letale, Lab Rat, Hunter Paradise, Hunter's Paradise -->
+<!-- alias: Lethal Dose, Dose Letale, Lab Rat -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

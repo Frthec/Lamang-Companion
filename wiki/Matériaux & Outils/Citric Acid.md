@@ -11,4 +11,3 @@ Une alternative écologique aux produits chimiques plus dures, l'acide citrique 
 ## Emplacement
 * Loose loot
 
-## Production

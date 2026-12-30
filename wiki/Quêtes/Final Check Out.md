@@ -1,5 +1,6 @@
 # Dernier Enregistrement
-<!-- alias: Final Check Out, Handshake, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
+<!-- alias: Final Check Out, Handshake -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield, Pha Lang -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

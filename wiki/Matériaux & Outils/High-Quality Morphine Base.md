@@ -8,4 +8,3 @@
 ## Description
 Une base de morphine hautement raffinée contenant des impuretés minimales et adaptée à la production pharmaceutique avancée. Sa composition raffinée le rend idéal pour produire des solutions de morphine de haute qualité ou de l'héroïne pure.
 
-## Production

@@ -1,5 +1,6 @@
 # Observateur de rue
-<!-- alias: Street Spotter, Gunny, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Street Spotter, Gunny -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

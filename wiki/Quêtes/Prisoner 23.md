@@ -1,5 +1,6 @@
 # Prisonnier 23
-<!-- alias: Prisoner 23, Artisan, YBL-1 -->
+<!-- alias: Prisoner 23, Artisan -->
+<!-- location: YBL-1 -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

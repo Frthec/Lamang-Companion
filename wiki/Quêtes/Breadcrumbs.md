@@ -1,5 +1,6 @@
 # Fil d'Ariane
-<!-- alias: Breadcrumbs, Fil dAriane, Gunny, Pha Lang Airfield, Aérodrome de Pha Lang, Aerodrome de Pha Lang -->
+<!-- alias: Breadcrumbs, Fil dAriane, Gunny -->
+<!-- location: Aérodrome de Pha Lang, Pha Lang Airfield, Aerodrome de Pha Lang -->
 
 ![Breadcrumbs house 3.jpg](../images/Breadcrumbs%20house%203.jpg)
 

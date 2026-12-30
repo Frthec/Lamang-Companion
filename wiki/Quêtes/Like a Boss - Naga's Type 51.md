@@ -1,5 +1,6 @@
 # C'est Qui le Boss - Type 51 de Naga
-<!-- alias: Like a Boss - Naga's Type 51, Like a Boss - Nagas Type 51, Cest Qui le Boss - Type 51 de Naga, Artisan, Ban Pa -->
+<!-- alias: Like a Boss - Naga's Type 51, Like a Boss - Nagas Type 51, Cest Qui le Boss - Type 51 de Naga, Artisan -->
+<!-- location: Ban Pa -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # L'Eau et le Feu
-<!-- alias: eau et le feu, Fire and Water, Gunny, Scierie, Sawmill -->
+<!-- alias: eau et le feu, Fire and Water, Gunny -->
+<!-- location: Scierie, Sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

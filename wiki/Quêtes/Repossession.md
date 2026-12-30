@@ -1,5 +1,6 @@
 # Saisie
-<!-- alias: Repossession, Turncoat, Fort Narith -->
+<!-- alias: Repossession, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

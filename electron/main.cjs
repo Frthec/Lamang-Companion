@@ -19,6 +19,7 @@ const { pathToFileURL } = require("url");
 const SUPPORTED_EXTS = new Set([".md", ".markdown", ".txt"]);
 const TODO_FILENAME = "todo.json";
 const HIDEOUT_FILENAME = "hideout.json";
+const PRODUCTION_QUESTS_FILENAME = "production-quests.json";
 const GITHUB_OWNER = "Frthec";
 const GITHUB_REPO = "gzw-wiki-fr";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
@@ -480,6 +481,7 @@ async function scanWikiDirectoryAsync(rawRoot) {
           const parts = relPath.split("/");
           const category = parts.length > 1 ? parts[0] : "Racine";
           let aliases = "";
+          let location = "";
           let frenchTitle = "";
           let searchText = "";
           try {
@@ -495,12 +497,21 @@ async function scanWikiDirectoryAsync(rawRoot) {
             if (aliasMatches.length > 0) {
               aliases = aliasMatches.map((m) => m[1].trim()).join(", ");
             }
+            const locationMatches = [
+              ...raw.matchAll(/<!--\s*(?:lieux?|localisations?|locations?)\s*:\s*([\s\S]*?)-->/gi),
+            ];
+            if (locationMatches.length > 0) {
+              location = locationMatches
+                .map((m) => m[1].trim())
+                .filter(Boolean)
+                .join(", ");
+            }
             // Extrait les 2500 premiers caractères utiles (sans balises images/liens) pour la recherche plein texte
             searchText = raw
               .slice(0, 3000)
               .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
               .replace(/<img\b[^>]*>/gi, " ")
-              .replace(/<!--\s*liens?\s*:[^>]*-->/gi, " ")
+              .replace(/<!--[\s\S]*?-->/g, " ")
               .replace(/[|#*_`>\[\]()]/g, " ")
               .replace(/\s+/g, " ")
               .trim()
@@ -516,6 +527,7 @@ async function scanWikiDirectoryAsync(rawRoot) {
             relativePath: relPath,
             filePath: fullPath,
             aliases,
+            location,
             searchText,
           };
         }),
@@ -725,6 +737,26 @@ if (!gotLock) {
       const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
       await fs.promises.writeFile(p, JSON.stringify(state, null, 2), "utf-8");
       broadcastState("hideout:updated", state);
+      return true;
+    });
+
+    ipcMain.handle("productionQuests:load", async (_e, wikiPath) => {
+      const p = getDataFilePath(wikiPath, PRODUCTION_QUESTS_FILENAME);
+      try {
+        const raw = await fs.promises.readFile(p, "utf-8");
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+          ? parsed
+          : {};
+      } catch {
+        return {};
+      }
+    });
+
+    ipcMain.handle("productionQuests:save", async (_e, wikiPath, state) => {
+      const p = getDataFilePath(wikiPath, PRODUCTION_QUESTS_FILENAME);
+      await fs.promises.writeFile(p, JSON.stringify(state, null, 2), "utf-8");
+      broadcastState("productionQuests:updated", state);
       return true;
     });
 

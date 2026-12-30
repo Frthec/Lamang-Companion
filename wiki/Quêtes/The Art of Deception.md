@@ -1,5 +1,6 @@
 # L'art de la tromperie
-<!-- alias: art de la tromperie, The Art of Deception, Handshake, Fort Narith, Midnight Sapphire -->
+<!-- alias: art de la tromperie, The Art of Deception, Handshake -->
+<!-- location: "Fort Narith, Midnight Sapphire" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

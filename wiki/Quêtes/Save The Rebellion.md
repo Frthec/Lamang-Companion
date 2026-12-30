@@ -1,5 +1,6 @@
 # Sauver la rébellion
-<!-- alias: Sauver la rebellion, Save The Rebellion, Artisan, YBL-1 -->
+<!-- alias: Sauver la rebellion, Save The Rebellion, Artisan -->
+<!-- location: YBL-1 -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

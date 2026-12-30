@@ -1,5 +1,6 @@
 # Sunny Skies
-<!-- alias: Banshee, Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
+<!-- alias: Banshee -->
+<!-- location: Aérodrome de Pha Lang, Aerodrome de Pha Lang, Pha Lang Airfield -->
 
 ![2006C3~1.jpg](../images/2006C3~1.jpg)
 

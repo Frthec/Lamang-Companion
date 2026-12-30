@@ -1,5 +1,5 @@
 # Firebrand
-<!-- alias: YBL-1 -->
+<!-- location: YBL-1 -->
 
 ![UnknownVendor Small.png](../images/UnknownVendor%20Small.png)
 

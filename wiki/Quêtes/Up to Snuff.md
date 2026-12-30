@@ -1,5 +1,6 @@
 # Fans de Snuff
-<!-- alias: Up to Snuff, Handshake, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: Up to Snuff, Handshake -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

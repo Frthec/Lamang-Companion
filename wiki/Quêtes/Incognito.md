@@ -1,5 +1,6 @@
 # Incognito
-<!-- alias: Gunny, Tiger Bay -->
+<!-- alias: Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

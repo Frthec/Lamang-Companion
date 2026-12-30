@@ -1,5 +1,6 @@
 # Surnaturel
-<!-- alias: Supernatural, Gunny, Ban Pa -->
+<!-- alias: Supernatural, Gunny -->
+<!-- location: Ban Pa -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

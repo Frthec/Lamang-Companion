@@ -1,5 +1,6 @@
 # Double Divulgation
-<!-- alias: Double Exposure, Turncoat, Fort Narith -->
+<!-- alias: Double Exposure, Turncoat -->
+<!-- location: Fort Narith -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

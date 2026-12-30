@@ -1,5 +1,6 @@
 # Pratiques malhonnêtes
-<!-- alias: Pratiques malhonnetes, Dishonest Practices, Gunny, Turncoat, Tiger Bay -->
+<!-- alias: Pratiques malhonnetes, Dishonest Practices, Gunny, Turncoat -->
+<!-- location: Tiger Bay -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

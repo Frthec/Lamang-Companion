@@ -1,5 +1,6 @@
 # Vue sur le fleuve
-<!-- alias: Riverfront View, Handshake, Midnight Sapphire -->
+<!-- alias: Riverfront View, Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

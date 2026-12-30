@@ -1,5 +1,6 @@
 # Jeux dangereux
-<!-- alias: The Most Dangerous Game, Lab Rat, Hunter's Paradise, Hunters Paradise -->
+<!-- alias: The Most Dangerous Game, Lab Rat -->
+<!-- location: Hunter's Paradise, Hunters Paradise -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

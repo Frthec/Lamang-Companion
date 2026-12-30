@@ -1,5 +1,6 @@
 # Une aiguille dans la jungle
-<!-- alias: aiguille dans la jungle, Needle in a Jungle, Gunny, YBL-1 -->
+<!-- alias: aiguille dans la jungle, Needle in a Jungle, Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

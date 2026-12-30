@@ -1,5 +1,6 @@
 # Innomable
-<!-- alias: Unnameable, Gunny, Tiger Bay -->
+<!-- alias: Unnameable, Gunny -->
+<!-- location: Tiger Bay -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

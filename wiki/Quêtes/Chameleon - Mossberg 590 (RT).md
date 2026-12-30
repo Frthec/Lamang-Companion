@@ -1,5 +1,6 @@
 # Caméléon - Mossberg 590 (RT)
-<!-- alias: Cameleon - Mossberg 590 (RT), Chameleon - Mossberg 590 (RT), Gunny, YBL-1 -->
+<!-- alias: Cameleon - Mossberg 590 (RT), Chameleon - Mossberg 590 (RT), Gunny -->
+<!-- location: YBL-1 -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

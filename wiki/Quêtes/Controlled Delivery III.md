@@ -1,5 +1,6 @@
 # Livraison contrôlée III
-<!-- alias: Livraison controlee III, Livraison contrôlée 3, Livraison controlee 3, Controlled Delivery III, Controlled Delivery 3, Banshee, Fort Narith -->
+<!-- alias: Livraison controlee III, Livraison contrôlée 3, Livraison controlee 3, Controlled Delivery III, Controlled Delivery 3, Banshee -->
+<!-- location: Fort Narith -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

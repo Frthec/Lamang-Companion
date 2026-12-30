@@ -1,5 +1,6 @@
 # La Liste de l'Artisan II
-<!-- alias: Artisan's List II, la liste de lartisan II, Artisan List II, Tiger Bay -->
+<!-- alias: Artisan's List II, la liste de lartisan II, Artisan List II -->
+<!-- location: Tiger Bay -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

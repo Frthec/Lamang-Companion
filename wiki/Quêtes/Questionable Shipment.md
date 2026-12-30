@@ -1,5 +1,6 @@
 # Cargaison douteuse
-<!-- alias: Questionable Shipment, Gunny, Sawmill, Scierie -->
+<!-- alias: Questionable Shipment, Gunny -->
+<!-- location: Scierie, Sawmill -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

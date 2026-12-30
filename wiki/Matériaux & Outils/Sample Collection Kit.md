@@ -5,5 +5,3 @@
 
 ## Description
 Cette trousse est utilisée pour prélever en toute sécurité divers échantillons.
-
-## Notes

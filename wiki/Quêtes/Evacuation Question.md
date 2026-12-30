@@ -1,5 +1,6 @@
 # Une Question d'évacuation
-<!-- alias: Question d'evacuation, Evacuation Question, Artisan, Fort Narith -->
+<!-- alias: Question d'evacuation, Evacuation Question, Artisan -->
+<!-- location: Fort Narith -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

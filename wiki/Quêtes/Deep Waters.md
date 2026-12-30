@@ -1,5 +1,6 @@
 # Eaux profondes
-<!-- alias: Deep Waters, Artisan, Lagon bleu, Blue Lagoon -->
+<!-- alias: Deep Waters, Artisan -->
+<!-- location: Lagon bleu, Blue Lagoon -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

@@ -1,5 +1,6 @@
 # Extraction de poison
-<!-- alias: Spit Out the Poison, Lab Rat, Fort Narith -->
+<!-- alias: Spit Out the Poison, Lab Rat -->
+<!-- location: Fort Narith -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

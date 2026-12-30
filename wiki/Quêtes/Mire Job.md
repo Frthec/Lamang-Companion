@@ -1,5 +1,6 @@
 # Sale besogne dans le marais
-<!-- alias: Mire Job, Handshake, Kiu Vongsa -->
+<!-- alias: Mire Job, Handshake -->
+<!-- location: Kiu Vongsa -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

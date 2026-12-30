@@ -1,5 +1,6 @@
 # Hacker II
-<!-- alias: Hacker II, Hacker 2, Handshake, Fort Narith -->
+<!-- alias: Hacker II, Hacker 2, Handshake -->
+<!-- location: Fort Narith -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

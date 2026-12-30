@@ -1,5 +1,6 @@
 # Recherche de Marché XI
-<!-- alias: Recherche de Marche XI, Recherche de Marché 11, Recherche de Marche 11, Market Research XI, Market Research 11, Vulture, Hunter Paradise -->
+<!-- alias: Recherche de Marche XI, Recherche de Marché 11, Recherche de Marche 11, Market Research XI, Market Research 11, Vulture -->
+<!-- location: Hunter's Paradise, Hunter Paradise -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

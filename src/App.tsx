@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Hammer,
+  FlaskConical,
   CheckSquare,
   Map as MapIcon,
   Search,
@@ -25,6 +26,7 @@ import {
 } from "./data/hideoutData";
 import { WikiTab } from "./components/WikiTab";
 import { HideoutTab } from "./components/HideoutTab";
+import { ProductionTab } from "./components/ProductionTab";
 import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
 import { SpotlightApp } from "./components/SpotlightApp";
@@ -56,6 +58,7 @@ function MainCompanionApp() {
   const [selectedStationId, setSelectedStationId] = useState<string>(
     HIDEOUT_STATIONS[0].id,
   );
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [hideout, setHideout] = useState<HideoutState>(() =>
     normalizeLoadedHideoutState(null),
@@ -105,6 +108,7 @@ function MainCompanionApp() {
       setTab(target.tab);
       if (target.entryPath) setSelectedWikiPath(target.entryPath);
       if (target.stationId) setSelectedStationId(target.stationId);
+      if (target.recipeId) setSelectedRecipeId(target.recipeId);
       if (target.characterId) {
         setConfig((c) => ({ ...c, activeCharacterId: target.characterId! }));
       }
@@ -405,6 +409,12 @@ function MainCompanionApp() {
               <Hammer size={15} /> Repère
             </button>
             <button
+              className={`nav-tab ${tab === "production" ? "active" : ""}`}
+              onClick={() => setTab("production")}
+            >
+              <FlaskConical size={15} /> Production
+            </button>
+            <button
               className={`nav-tab ${tab === "todo" ? "active" : ""}`}
               onClick={() => setTab("todo")}
             >
@@ -536,6 +546,21 @@ function MainCompanionApp() {
               setTab("wiki");
             }}
             notify={notify}
+          />
+        </div>
+
+        <div className={`tab-pane ${tab !== "production" ? "hidden" : ""}`}>
+          <ProductionTab
+            hideout={hideout}
+            activeChar={activeChar}
+            wikiPath={config.wikiPath}
+            wikiByName={wikiByName}
+            selectedRecipeId={selectedRecipeId}
+            onOpenWikiEntry={(e) => {
+              setSelectedWikiPath(e.relativePath);
+              setTab("wiki");
+            }}
+            onPushRecipeToTodo={handlePushTotalsToTodo}
           />
         </div>
 

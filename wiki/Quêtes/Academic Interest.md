@@ -1,5 +1,6 @@
 # Intérêt Académique
-<!-- alias: Academic Interest, Midnight Sapphire -->
+<!-- alias: Academic Interest -->
+<!-- location: Midnight Sapphire -->
 
 ![Turncoat banner.png](../images/Turncoat%20banner.png)
 

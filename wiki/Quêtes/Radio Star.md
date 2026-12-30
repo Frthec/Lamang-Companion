@@ -1,5 +1,6 @@
 # Star de la radio
-<!-- alias: Radio Star, Handshake, YBL-1 -->
+<!-- alias: Radio Star, Handshake -->
+<!-- location: YBL-1 -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

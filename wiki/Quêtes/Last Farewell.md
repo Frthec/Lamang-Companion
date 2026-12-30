@@ -1,5 +1,6 @@
 # Un Dernier Adieu
-<!-- alias: Last Farewell, Gunny, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Last Farewell, Gunny -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

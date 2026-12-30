@@ -1,5 +1,6 @@
 # Pyromanes
-<!-- alias: Firestarter, Lab Rat, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Firestarter, Lab Rat -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

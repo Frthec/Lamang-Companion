@@ -1,5 +1,6 @@
 # Rapport de cache V
-<!-- alias: Rapport de cache 5, Cache Report V, Cache Report 5, Gunny, Midnight Sapphire -->
+<!-- alias: Rapport de cache 5, Cache Report V, Cache Report 5, Gunny -->
+<!-- location: Midnight Sapphire -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

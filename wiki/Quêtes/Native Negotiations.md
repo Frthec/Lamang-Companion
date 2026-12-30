@@ -1,5 +1,6 @@
 # Négociations locales
-<!-- alias: Negociations locales, Native Negotiations, Handshake, Lab Rat, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Negociations locales, Native Negotiations, Handshake, Lab Rat -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

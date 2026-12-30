@@ -1,5 +1,6 @@
 # Le chemin d'en bas
-<!-- alias: chemin d'en bas, The Way Below, Gunny, Fort Narith -->
+<!-- alias: chemin d'en bas, The Way Below, Gunny -->
+<!-- location: Fort Narith -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

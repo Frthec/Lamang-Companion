@@ -1,5 +1,6 @@
 # Paparazzi
-<!-- alias: Handshake, Midnight Sapphire -->
+<!-- alias: Handshake -->
+<!-- location: Midnight Sapphire -->
 
 ![Handshake banner.png](../images/Handshake%20banner.png)
 

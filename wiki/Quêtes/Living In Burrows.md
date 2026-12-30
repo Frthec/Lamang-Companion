@@ -1,5 +1,6 @@
 # Vivre dans des terriers
-<!-- alias: Living In Burrows, Lab Rat, YBL-1 -->
+<!-- alias: Living In Burrows, Lab Rat -->
+<!-- location: YBL-1 -->
 
 ![Icon-boilerplate.png](../images/Icon-boilerplate.png)
 

@@ -1,5 +1,6 @@
 # Retrouver une cache
-<!-- alias: Cache Retrieval, Gunny, Kiu Vongsa, Nam Thaven, Pha Lang -->
+<!-- alias: Cache Retrieval, Gunny -->
+<!-- location: "Kiu Vongsa, Nam Thaven, Pha Lang" -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

@@ -1,5 +1,6 @@
 # Liberté pour tous
-<!-- alias: Liberte pour tous, Freedom for All, Handshake, Artisan, YBL-1 -->
+<!-- alias: Liberte pour tous, Freedom for All, Handshake, Artisan -->
+<!-- location: YBL-1 -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

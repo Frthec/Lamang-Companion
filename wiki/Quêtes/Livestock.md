@@ -1,5 +1,6 @@
 # Bétail
-<!-- alias: Betail, Livestock, Banshee, Blue Lagoon, Lagon Bleu -->
+<!-- alias: Betail, Livestock, Banshee -->
+<!-- location: Lagon bleu, Blue Lagoon, Lagon Bleu -->
 
 ![Banshee banner.png](../images/Banshee%20banner.png)
 

@@ -1,5 +1,6 @@
 # Recherche de Marché IV
-<!-- alias: Recherche de Marche IV, Recherche de Marché 4, Recherche de Marche 4, Market Research IV, Market Research 4, Vulture, YBL-1 -->
+<!-- alias: Recherche de Marche IV, Recherche de Marché 4, Recherche de Marche 4, Market Research IV, Market Research 4, Vulture -->
+<!-- location: YBL-1 -->
 
 ![Vulture banner.png](../images/Vulture%20banner.png)
 

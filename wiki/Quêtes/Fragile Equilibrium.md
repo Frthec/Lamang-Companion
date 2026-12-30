@@ -1,5 +1,6 @@
 # Équilibre fragile
-<!-- alias: Equilibre fragile, Fragile Equilibrium, Lab Rat, Vulture, Ground Zero -->
+<!-- alias: Equilibre fragile, Fragile Equilibrium, Lab Rat, Vulture -->
+<!-- location: Ground Zero -->
 
 ![Lab Rat banner.png](../images/Lab%20Rat%20banner.png)
 

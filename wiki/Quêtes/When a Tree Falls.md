@@ -1,5 +1,6 @@
 # L'Arbre qui Cachait la Forêt
-<!-- alias: LArbre qui Cachait la Foret, When a Tree Falls, Artisan, Scierie, Sawmill -->
+<!-- alias: LArbre qui Cachait la Foret, When a Tree Falls, Artisan -->
+<!-- location: Scierie, Sawmill -->
 
 ![Artisan banner.png](../images/Artisan%20banner.png)
 

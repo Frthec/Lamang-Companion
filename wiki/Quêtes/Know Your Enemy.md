@@ -1,5 +1,6 @@
 # Connaître l'ennemi
-<!-- alias: Know Your Enemy, Connaitre lennemi, Gunny, Midnight Sapphire -->
+<!-- alias: Know Your Enemy, Connaitre lennemi, Gunny -->
+<!-- location: Midnight Sapphire -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 

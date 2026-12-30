@@ -1,5 +1,6 @@
 # Sans issue
-<!-- alias: No Way Up, Gunny, Ban Pa -->
+<!-- alias: No Way Up, Gunny -->
+<!-- location: Ban Pa -->
 
 ![Gunny banner.png](../images/Gunny%20banner.png)
 
