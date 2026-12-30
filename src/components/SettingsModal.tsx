@@ -387,6 +387,19 @@ export function SettingsModal({
               <Copy size={12} /> Copier --toggle-spotlight
             </button>
           </div>
+
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 10,
+              borderTop: "1px solid var(--border)",
+              textAlign: "center",
+              fontSize: 12,
+              color: "var(--muted)",
+            }}
+          >
+            Créé par <strong style={{ color: "var(--text)" }}>Frthec</strong>
+          </div>
         </div>
       </div>
     </div>
