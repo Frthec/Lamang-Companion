@@ -25,6 +25,7 @@ const GITHUB_OWNER = "Frthec";
 const GITHUB_REPO = "Lamang-Companion";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
+const GITHUB_API_RELEASES = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=20`;
 const ALLOWED_WEBVIEW_HOSTS = new Set(["gzwtacmap.com", "www.gzwtacmap.com"]);
 
 let autoUpdater = null;
@@ -210,10 +211,12 @@ function loadConfig() {
     { id: "PVE", name: "Perso 1", mode: "PVE", faction: "LRI" },
     { id: "PVP", name: "Perso 2", mode: "PVP", faction: "Mithras" },
   ];
+  const defaultUpdateChannel = /-/.test(app.getVersion()) ? "prerelease" : "stable";
   const defaults = {
     wikiPath: "",
     spotlightShortcut: "Alt+Space",
     spotlightDisplay: "cursor",
+    updateChannel: defaultUpdateChannel,
     shortcuts: defaultShortcuts,
     mode: "PVE",
     characters: defaultCharacters,
@@ -254,6 +257,10 @@ function loadConfig() {
     const activeCharacterId = characters.some((c) => c.id === raw.activeCharacterId)
       ? raw.activeCharacterId
       : characters[0].id;
+    const updateChannel =
+      raw.updateChannel === "prerelease" || raw.updateChannel === "stable"
+        ? raw.updateChannel
+        : defaultUpdateChannel;
     const bundledWiki = getBundledWikiPath();
     const rawWiki = typeof raw.wikiPath === "string" ? resolveHome(raw.wikiPath) : "";
     const wikiPath = (rawWiki && fs.existsSync(rawWiki) ? rawWiki : "") || bundledWiki;
@@ -261,6 +268,7 @@ function loadConfig() {
       ...defaults,
       ...raw,
       wikiPath,
+      updateChannel,
       spotlightShortcut: mergedShortcuts.spotlightGlobal,
       shortcuts: mergedShortcuts,
       characters,
@@ -289,6 +297,10 @@ function saveConfig(next) {
   const merged = {
     ...current,
     ...patch,
+    updateChannel:
+      patch.updateChannel === "prerelease" || patch.updateChannel === "stable"
+        ? patch.updateChannel
+        : current.updateChannel,
     spotlightShortcut: nextShortcuts.spotlightGlobal,
     shortcuts: nextShortcuts,
   };
@@ -882,6 +894,7 @@ if (!gotLock) {
         isPrimary: d.id === primaryId,
       }));
     });
+    let onUpdateChannelChanged = null;
     ipcMain.handle("config:set", (_e, partial) => {
       const safePartial =
         partial && typeof partial === "object" && !Array.isArray(partial)
@@ -895,6 +908,12 @@ if (!gotLock) {
         spotlightRegistered = registerSpotlightShortcut(
           updated.shortcuts.spotlightGlobal,
         );
+      }
+      if (
+        safePartial.updateChannel === "stable" ||
+        safePartial.updateChannel === "prerelease"
+      ) {
+        onUpdateChannelChanged?.(updated.updateChannel);
       }
       const payload = { ...updated, spotlightRegistered };
       broadcastState("config:updated", payload);
@@ -1045,10 +1064,15 @@ if (!gotLock) {
     const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
     const canUseNativeUpdater = Boolean(app.isPackaged && autoUpdater && !isPortable);
     let isSilentUpdateCheck = false;
+    const getConfiguredUpdateChannel = () =>
+      loadConfig().updateChannel === "prerelease" ? "prerelease" : "stable";
+
     let updateState = {
       status: "idle",
       currentVersion: app.getVersion(),
       latestVersion: undefined,
+      channel: getConfiguredUpdateChannel(),
+      isPrerelease: false,
       progress: 0,
       message: "",
       releaseUrl: GITHUB_RELEASES_URL,
@@ -1063,20 +1087,76 @@ if (!gotLock) {
       return updateState;
     };
 
+    const parseSemver = (raw) => {
+      const cleaned = String(raw || "0").trim().replace(/^v/i, "").split("+")[0];
+      const dashIdx = cleaned.indexOf("-");
+      const coreStr = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+      const preStr = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : "";
+      const core = coreStr.split(".").map((n) => parseInt(n, 10) || 0);
+      while (core.length < 3) core.push(0);
+      const pre = preStr ? preStr.split(".").filter(Boolean) : [];
+      return { core, pre };
+    };
+
     const compareVersions = (a, b) => {
-      const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-      const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-      const len = Math.max(pa.length, pb.length, 3);
-      for (let i = 0; i < len; i++) {
-        const diff = (pa[i] || 0) - (pb[i] || 0);
+      const va = parseSemver(a);
+      const vb = parseSemver(b);
+      const coreLen = Math.max(va.core.length, vb.core.length);
+      for (let i = 0; i < coreLen; i++) {
+        const diff = (va.core[i] || 0) - (vb.core[i] || 0);
         if (diff !== 0) return diff;
       }
+      if (va.pre.length === 0 && vb.pre.length === 0) return 0;
+      if (va.pre.length === 0) return 1;
+      if (vb.pre.length === 0) return -1;
+      const preLen = Math.max(va.pre.length, vb.pre.length);
+      for (let i = 0; i < preLen; i++) {
+        const pa = va.pre[i];
+        const pb = vb.pre[i];
+        if (pa === undefined) return -1;
+        if (pb === undefined) return 1;
+        const aNum = /^\d+$/.test(pa);
+        const bNum = /^\d+$/.test(pb);
+        if (aNum && bNum) {
+          const diff = parseInt(pa, 10) - parseInt(pb, 10);
+          if (diff !== 0) return diff;
+        } else if (aNum !== bNum) {
+          return aNum ? -1 : 1;
+        } else if (pa !== pb) {
+          return pa < pb ? -1 : 1;
+        }
+      }
       return 0;
+    };
+
+    const applyUpdaterChannel = (channel) => {
+      const normalized = channel === "prerelease" ? "prerelease" : "stable";
+      if (canUseNativeUpdater) {
+        autoUpdater.allowPrerelease = normalized === "prerelease";
+        autoUpdater.allowDowngrade = false;
+      }
+      return normalized;
+    };
+
+    onUpdateChannelChanged = (channel) => {
+      const normalized = applyUpdaterChannel(channel);
+      setUpdateState({
+        status: "idle",
+        channel: normalized,
+        latestVersion: undefined,
+        isPrerelease: false,
+        progress: 0,
+        message:
+          normalized === "prerelease"
+            ? "Canal Pré-release (bêta) activé."
+            : "Canal Release (stable) activé.",
+      });
     };
 
     if (canUseNativeUpdater) {
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = true;
+      applyUpdaterChannel(getConfiguredUpdateChannel());
       try {
         autoUpdater.setFeedURL({
           provider: "github",
@@ -1089,25 +1169,44 @@ if (!gotLock) {
 
       autoUpdater.on("checking-for-update", () => {
         if (isSilentUpdateCheck) return;
-        setUpdateState({ status: "checking", message: "Vérification sur GitHub...", progress: 0 });
+        const ch = getConfiguredUpdateChannel();
+        setUpdateState({
+          status: "checking",
+          channel: ch,
+          message:
+            ch === "prerelease"
+              ? "Vérification des pré-releases sur GitHub..."
+              : "Vérification des releases sur GitHub...",
+          progress: 0,
+        });
       });
       autoUpdater.on("update-available", (info) => {
+        const ver = info?.version || "";
+        const isPre = /-/.test(ver);
         setUpdateState({
           status: "available",
-          latestVersion: info?.version || "",
-          releaseUrl: info?.version
-            ? `${GITHUB_RELEASES_URL}/tag/v${info.version}`
+          channel: getConfiguredUpdateChannel(),
+          latestVersion: ver,
+          isPrerelease: isPre,
+          releaseUrl: ver
+            ? `${GITHUB_RELEASES_URL}/tag/v${ver}`
             : GITHUB_RELEASES_URL,
-          message: `Nouvelle version v${info?.version || ""} disponible`,
+          message: `Nouvelle ${isPre ? "pré-release" : "version"} v${ver} disponible`,
           progress: 0,
         });
       });
       autoUpdater.on("update-not-available", (info) => {
         if (isSilentUpdateCheck) return;
+        const ch = getConfiguredUpdateChannel();
         setUpdateState({
           status: "not-available",
+          channel: ch,
           latestVersion: info?.version || app.getVersion(),
-          message: "Ton application est à jour.",
+          isPrerelease: false,
+          message:
+            ch === "prerelease"
+              ? "Ton application est à jour (canal Pré-release)."
+              : "Ton application est à jour (canal Release).",
           progress: 0,
         });
       });
@@ -1136,11 +1235,21 @@ if (!gotLock) {
     }
 
     const checkViaGithubApi = async (silent = false) => {
+      const channel = getConfiguredUpdateChannel();
       if (!silent) {
-        setUpdateState({ status: "checking", message: "Vérification sur GitHub...", progress: 0 });
+        setUpdateState({
+          status: "checking",
+          channel,
+          message:
+            channel === "prerelease"
+              ? "Vérification des pré-releases sur GitHub..."
+              : "Vérification des releases sur GitHub...",
+          progress: 0,
+        });
       }
       try {
-        const res = await net.fetch(GITHUB_API_LATEST, {
+        const apiUrl = channel === "prerelease" ? GITHUB_API_RELEASES : GITHUB_API_LATEST;
+        const res = await net.fetch(apiUrl, {
           headers: {
             Accept: "application/vnd.github+json",
             "User-Agent": "Lamang-Companion-Updater",
@@ -1150,6 +1259,7 @@ if (!gotLock) {
           if (!silent) {
             setUpdateState({
               status: "not-available",
+              channel,
               message: "Aucune release publiée sur GitHub pour l'instant.",
             });
           }
@@ -1158,26 +1268,63 @@ if (!gotLock) {
         if (!res.ok) {
           throw new Error(`GitHub HTTP ${res.status}`);
         }
-        const data = await res.json();
-        const latest = String(data.tag_name || "").replace(/^v/i, "");
-        const releaseUrl = isSafeExternalUrl(data.html_url)
-          ? data.html_url
+
+        let targetRelease = null;
+        if (channel === "prerelease") {
+          const list = await res.json();
+          const candidates = Array.isArray(list)
+            ? list.filter((r) => r && !r.draft && typeof r.tag_name === "string")
+            : [];
+          for (const rel of candidates) {
+            if (
+              !targetRelease ||
+              compareVersions(rel.tag_name, targetRelease.tag_name) > 0
+            ) {
+              targetRelease = rel;
+            }
+          }
+        } else {
+          targetRelease = await res.json();
+        }
+
+        if (!targetRelease || !targetRelease.tag_name) {
+          if (!silent) {
+            return setUpdateState({
+              status: "not-available",
+              channel,
+              message: "Aucune version publiée sur ce canal pour l'instant.",
+            });
+          }
+          return updateState;
+        }
+
+        const latest = String(targetRelease.tag_name || "").replace(/^v/i, "");
+        const isPre = Boolean(targetRelease.prerelease) || /-/.test(latest);
+        const releaseUrl = isSafeExternalUrl(targetRelease.html_url)
+          ? targetRelease.html_url
           : GITHUB_RELEASES_URL;
         if (latest && compareVersions(latest, app.getVersion()) > 0) {
           return setUpdateState({
             status: "available",
+            channel,
             latestVersion: latest,
+            isPrerelease: isPre,
             releaseUrl,
             canAutoInstall: false,
-            message: `Nouvelle version v${latest} disponible sur GitHub.`,
+            message: `Nouvelle ${isPre ? "pré-release" : "version"} v${latest} disponible sur GitHub.`,
           });
         }
         if (!silent) {
           return setUpdateState({
             status: "not-available",
+            channel,
             latestVersion: latest || app.getVersion(),
+            isPrerelease: isPre,
             releaseUrl,
-            message: "Ton application est à jour.",
+            message:
+              channel === "prerelease"
+                ? "Ton application est à jour (canal Pré-release)."
+                : "Ton application est à jour (canal Release).",
           });
         }
         return updateState;
@@ -1185,6 +1332,7 @@ if (!gotLock) {
         if (!silent) {
           return setUpdateState({
             status: "error",
+            channel,
             message: `Impossible de contacter GitHub : ${err?.message || String(err)}`,
           });
         }
@@ -1193,11 +1341,19 @@ if (!gotLock) {
     };
 
     const runUpdateCheck = async (silent = false) => {
+      const channel = applyUpdaterChannel(getConfiguredUpdateChannel());
       if (canUseNativeUpdater) {
         isSilentUpdateCheck = silent;
         try {
           if (!silent) {
-            setUpdateState({ status: "checking", message: "Vérification sur GitHub..." });
+            setUpdateState({
+              status: "checking",
+              channel,
+              message:
+                channel === "prerelease"
+                  ? "Vérification des pré-releases sur GitHub..."
+                  : "Vérification des releases sur GitHub...",
+            });
           }
           await autoUpdater.checkForUpdates();
           return updateState;
@@ -1205,6 +1361,7 @@ if (!gotLock) {
           if (!silent) {
             setUpdateState({
               status: "error",
+              channel,
               message: err?.message ? String(err.message) : "Erreur lors de la vérification.",
             });
           }

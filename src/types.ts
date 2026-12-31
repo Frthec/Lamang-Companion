@@ -73,10 +73,13 @@ export interface DisplayInfo {
   isPrimary: boolean;
 }
 
+export type UpdateChannel = "stable" | "prerelease";
+
 export interface AppConfig {
   wikiPath: string;
   spotlightShortcut: string;
   spotlightDisplay?: string;
+  updateChannel?: UpdateChannel;
   shortcuts: AppShortcuts;
   spotlightRegistered?: boolean;
   mode: TodoMode;
@@ -108,6 +111,8 @@ export interface UpdateState {
   status: UpdateStatusKind;
   currentVersion: string;
   latestVersion?: string;
+  channel?: UpdateChannel;
+  isPrerelease?: boolean;
   progress?: number;
   message?: string;
   releaseUrl: string;

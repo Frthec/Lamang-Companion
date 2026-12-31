@@ -287,6 +287,17 @@ function MainCompanionApp() {
     notify("Écran du Spotlight mis à jour !");
   };
 
+  const handleUpdateChannel = async (channel: "stable" | "prerelease") => {
+    const updated = await window.gzw.setConfig({ updateChannel: channel });
+    setConfig(updated);
+    notify(
+      channel === "prerelease"
+        ? "Canal de mise à jour : Pré-release (bêta)"
+        : "Canal de mise à jour : Release (stable)",
+    );
+    window.gzw.checkForUpdates?.().catch(() => {});
+  };
+
   const handleUpdateShortcuts = async (nextShortcuts: AppShortcuts) => {
     const updated = await window.gzw.setConfig({
       spotlightShortcut: nextShortcuts.spotlightGlobal,
@@ -690,6 +701,7 @@ function MainCompanionApp() {
           updateState={updateState}
           onUpdateShortcuts={handleUpdateShortcuts}
           onUpdateSpotlightDisplay={handleUpdateSpotlightDisplay}
+          onUpdateChannel={handleUpdateChannel}
           onUpdateCharacters={handleUpdateCharacters}
           onClose={() => setSettingsOpen(false)}
           notify={notify}

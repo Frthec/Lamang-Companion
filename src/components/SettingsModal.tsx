@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, RotateCcw, Keyboard, CheckCircle2, AlertTriangle, Copy, Users, Plus, Trash2, RefreshCw, Download, ExternalLink } from "lucide-react";
-import { DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type DisplayInfo, type TodoMode, type UpdateState } from "../types";
+import { DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type DisplayInfo, type TodoMode, type UpdateChannel, type UpdateState } from "../types";
 import { eventToShortcutString } from "../utils/shortcuts";
 
 interface SettingsModalProps {
@@ -8,6 +8,7 @@ interface SettingsModalProps {
   updateState: UpdateState;
   onUpdateShortcuts: (next: AppShortcuts) => Promise<void>;
   onUpdateSpotlightDisplay: (displayId: string) => Promise<void>;
+  onUpdateChannel: (channel: UpdateChannel) => Promise<void>;
   onUpdateCharacters: (characters: CharacterProfile[], activeId?: string) => Promise<void>;
   onClose: () => void;
   notify: (msg: string) => void;
@@ -77,6 +78,7 @@ export function SettingsModal({
   updateState,
   onUpdateShortcuts,
   onUpdateSpotlightDisplay,
+  onUpdateChannel,
   onUpdateCharacters,
   onClose,
   notify,
@@ -85,6 +87,8 @@ export function SettingsModal({
     null,
   );
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
+  const activeChannel: UpdateChannel =
+    config.updateChannel || updateState.channel || (/-/.test(updateState.currentVersion) ? "prerelease" : "stable");
 
   useEffect(() => {
     window.gzw.getDisplays().then(setDisplays).catch(() => {});
@@ -142,11 +146,13 @@ export function SettingsModal({
           <div className="card" style={{ marginBottom: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <strong style={{ fontSize: 13 }}>Mises à jour (GitHub)</strong>
                   <span className="tag tag-blue">v{updateState.currentVersion}</span>
                   {updateState.status === "available" && (
-                    <span className="tag tag-amber">v{updateState.latestVersion} dispo</span>
+                    <span className="tag tag-amber">
+                      v{updateState.latestVersion} {updateState.isPrerelease ? "(pré-release) " : ""}dispo
+                    </span>
                   )}
                   {updateState.status === "downloaded" && (
                     <span className="tag tag-green">Prête à installer</span>
@@ -202,6 +208,54 @@ export function SettingsModal({
                 </button>
               </div>
             </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                marginTop: 12,
+                paddingTop: 10,
+                borderTop: "1px solid var(--border)",
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 12.5 }}>Canal de mise à jour</div>
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                  Choisis entre les versions stables (Release) ou les versions de test (Pré-release / bêta).
+                </div>
+              </div>
+              <div className="mode-switch">
+                <button
+                  type="button"
+                  className={`mode-btn ${activeChannel === "stable" ? "active-pve" : ""}`}
+                  disabled={updateState.status === "downloading"}
+                  onClick={() => {
+                    if (activeChannel !== "stable") onUpdateChannel("stable");
+                  }}
+                >
+                  Release (stable)
+                </button>
+                <button
+                  type="button"
+                  className={`mode-btn ${activeChannel === "prerelease" ? "active-pvp" : ""}`}
+                  style={
+                    activeChannel === "prerelease"
+                      ? { background: "var(--accent-soft)", color: "var(--accent)" }
+                      : undefined
+                  }
+                  disabled={updateState.status === "downloading"}
+                  onClick={() => {
+                    if (activeChannel !== "prerelease") onUpdateChannel("prerelease");
+                  }}
+                >
+                  Pré-release (bêta)
+                </button>
+              </div>
+            </div>
+
             {updateState.status === "downloading" && (
               <div style={{ marginTop: 8 }}>
                 <div className="progress-bar">
