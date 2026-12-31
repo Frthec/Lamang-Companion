@@ -99,32 +99,62 @@ function isPathInsideDir(targetPath, rootDir) {
 async function resolveSafeWikiFile(filePath, allowedExts = null) {
   if (typeof filePath !== "string" || !filePath.trim()) return null;
   const cfg = loadConfig();
-  const candidates = [cfg.wikiPath, getBundledWikiPath()].filter(Boolean);
+  const bundled = getBundledWikiPath();
+  const candidates = [cfg.wikiPath, bundled].filter(Boolean);
   if (candidates.length === 0) return null;
 
-  let realTarget;
-  try {
-    realTarget = await fs.promises.realpath(filePath);
-    const stat = await fs.promises.stat(realTarget);
-    if (!stat.isFile()) return null;
-  } catch {
-    return null;
-  }
-
-  if (allowedExts) {
-    const ext = path.extname(realTarget).toLowerCase();
-    if (!allowedExts.has(ext)) return null;
-  }
-
-  for (const root of candidates) {
+  const tryResolveTarget = async (target) => {
+    let realTarget;
     try {
-      const realRoot = await fs.promises.realpath(root);
-      if (isPathInsideDir(realTarget, realRoot)) {
-        return realTarget;
-      }
+      realTarget = await fs.promises.realpath(target);
+      const stat = await fs.promises.stat(realTarget);
+      if (!stat.isFile()) return null;
     } catch {
-      // ignore missing root
+      return null;
     }
+
+    if (allowedExts) {
+      const ext = path.extname(realTarget).toLowerCase();
+      if (!allowedExts.has(ext)) return null;
+    }
+
+    for (const root of candidates) {
+      try {
+        const realRoot = await fs.promises.realpath(root);
+        if (isPathInsideDir(realTarget, realRoot)) {
+          return realTarget;
+        }
+      } catch {
+        // ignore missing root
+      }
+    }
+    return null;
+  };
+
+  const direct = await tryResolveTarget(filePath);
+  if (direct) return direct;
+
+  // Fallback: if user configured a custom wikiPath that lacks newly bundled assets (e.g. images/armory/*),
+  // look up the same relative path inside the bundled wiki directory.
+  if (cfg.wikiPath && bundled && path.resolve(cfg.wikiPath) !== path.resolve(bundled)) {
+    const rel = path.relative(cfg.wikiPath, filePath);
+    if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+      const fallback = await tryResolveTarget(path.join(bundled, rel));
+      if (fallback) return fallback;
+    }
+  }
+  return null;
+}
+
+async function resolveSafeWikiRelativeFile(relPath, allowedExts = null) {
+  if (typeof relPath !== "string" || !relPath.trim()) return null;
+  const normalizedRel = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!normalizedRel || normalizedRel.includes("..")) return null;
+  const cfg = loadConfig();
+  const roots = [cfg.wikiPath, getBundledWikiPath()].filter(Boolean);
+  for (const root of roots) {
+    const resolved = await resolveSafeWikiFile(path.join(root, normalizedRel), allowedExts);
+    if (resolved) return resolved;
   }
   return null;
 }
@@ -851,11 +881,14 @@ if (!gotLock) {
     protocol.handle("wiki-asset", async (request) => {
       try {
         const url = new URL(request.url);
+        const relPath = url.searchParams.get("rel");
         const absPath = url.searchParams.get("p");
-        if (!absPath) {
+        if (!relPath && !absPath) {
           return new Response("Not found", { status: 404 });
         }
-        const safePath = await resolveSafeWikiFile(absPath);
+        const safePath = relPath
+          ? await resolveSafeWikiRelativeFile(relPath)
+          : await resolveSafeWikiFile(absPath);
         if (!safePath) {
           return new Response("Forbidden", { status: 403 });
         }

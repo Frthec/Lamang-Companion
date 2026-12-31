@@ -96,13 +96,10 @@ interface ActiveSlotContext {
   currentPartCid: number | null;
 }
 
-function buildWikiImageUrl(wikiPath: string, imageFile?: string): string | null {
-  if (!wikiPath || !imageFile) return null;
-  const sep = wikiPath.includes("\\") ? "\\" : "/";
-  const base = wikiPath.replace(/[\\/]+$/, "");
-  const normalizedFile = imageFile.replace(/[\\/]+/g, sep);
-  const absPath = `${base}${sep}images${sep}${normalizedFile}`;
-  return `wiki-asset://local/?p=${encodeURIComponent(absPath)}`;
+function buildWikiImageUrl(_wikiPath: string, imageFile?: string): string | null {
+  if (!imageFile) return null;
+  const normalizedFile = imageFile.replace(/\\/g, "/").replace(/^\/+/, "");
+  return `wiki-asset://local/?rel=${encodeURIComponent(`images/${normalizedFile}`)}`;
 }
 
 function copyToClipboardSafe(text: string): Promise<void> {
