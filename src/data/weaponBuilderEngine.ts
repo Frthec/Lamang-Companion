@@ -259,14 +259,43 @@ export const CALIBER_LABELS: Record<string, string> = {
 export const ARMOR_CLASS_LABELS: Record<string, string> = {
   None: "Aucun",
   Nij1: "NIJ I",
+  Nij1p: "NIJ I+",
+  Nij1pp: "NIJ I++",
   Nij2A: "NIJ IIA",
   Nij2: "NIJ II",
+  Nij2p: "NIJ II+",
   Nij3A: "NIJ IIIA",
+  Nij3Ap: "NIJ IIIA+",
   Nij3APlus: "NIJ IIIA+",
   Nij3: "NIJ III",
+  Nij3p: "NIJ III+",
   Nij3Plus: "NIJ III+",
+  Nij3pp: "NIJ III++",
   Nij3PlusPlus: "NIJ III++",
   Nij4: "NIJ IV",
+  Nij4Ap: "NIJ IVA+",
+  Nij4pp: "NIJ IV++",
+};
+
+const ARMOR_CLASS_ORDER: Record<string, number> = {
+  None: 0,
+  Nij1: 1,
+  Nij1p: 2,
+  Nij1pp: 3,
+  Nij2A: 4,
+  Nij2: 5,
+  Nij2p: 6,
+  Nij3A: 7,
+  Nij3Ap: 8,
+  Nij3APlus: 8,
+  Nij3: 9,
+  Nij3p: 10,
+  Nij3Plus: 10,
+  Nij3pp: 11,
+  Nij3PlusPlus: 11,
+  Nij4: 12,
+  Nij4Ap: 13,
+  Nij4pp: 14,
 };
 
 export const STOPPING_POWER_LABELS: Record<string, string> = {
@@ -433,8 +462,14 @@ export function formatSignedPercent(val: number): string {
 }
 
 export function getCompatibleAmmo(caliber: string): WeaponAmmo[] {
-  return AMMOS.filter((a) => a.cal === caliber).sort(
-    (a, b) => a.tier - b.tier || a.p - b.p || a.name.localeCompare(b.name),
+  return AMMOS.filter(
+    (a) => a.cal === caliber && !/shrapnel/i.test(a.name),
+  ).sort(
+    (a, b) =>
+      (ARMOR_CLASS_ORDER[a.armor] ?? 99) - (ARMOR_CLASS_ORDER[b.armor] ?? 99) ||
+      a.tier - b.tier ||
+      a.p - b.p ||
+      a.name.localeCompare(b.name),
   );
 }
 

@@ -1308,7 +1308,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                 <option value="">— Aucune munition sélectionnée —</option>
                 {compatibleAmmos.map((a) => (
                   <option key={a.id} value={a.cid}>
-                    {a.name} — {a.vel} m/s • {formatArmorClass(a.armor)} • {formatUsdPrice(a.p)}/balle
+                    {a.name} — {a.vel} m/s • Arrêté par {formatArmorClass(a.armor)} • {formatUsdPrice(a.p)}/balle
                   </option>
                 ))}
               </select>
