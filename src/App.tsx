@@ -84,7 +84,7 @@ function MainCompanionApp() {
   const toastTimerRef = useRef<number | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
-    currentVersion: "0.2.0-beta.1",
+    currentVersion: "0.2.0-beta.2",
     releaseUrl: "https://github.com/Frthec/Lamang-Companion/releases",
     canAutoInstall: false,
     isPackaged: false,
