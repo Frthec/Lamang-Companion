@@ -1162,11 +1162,16 @@ if (!gotLock) {
       return 0;
     };
 
+    const isCurrentPrerelease = /-/.test(app.getVersion());
+
     const applyUpdaterChannel = (channel) => {
       const normalized = channel === "prerelease" ? "prerelease" : "stable";
       if (canUseNativeUpdater) {
+        autoUpdater.channel = "latest";
         autoUpdater.allowPrerelease = normalized === "prerelease";
-        autoUpdater.allowDowngrade = false;
+        // Autorise le retour vers la dernière release stable lorsqu'on quitte une pré-release
+        autoUpdater.allowDowngrade =
+          normalized === "stable" && isCurrentPrerelease;
       }
       return normalized;
     };
@@ -1216,6 +1221,7 @@ if (!gotLock) {
       autoUpdater.on("update-available", (info) => {
         const ver = info?.version || "";
         const isPre = /-/.test(ver);
+        const isDowngrade = Boolean(ver) && compareVersions(ver, app.getVersion()) < 0;
         setUpdateState({
           status: "available",
           channel: getConfiguredUpdateChannel(),
@@ -1224,7 +1230,9 @@ if (!gotLock) {
           releaseUrl: ver
             ? `${GITHUB_RELEASES_URL}/tag/v${ver}`
             : GITHUB_RELEASES_URL,
-          message: `Nouvelle ${isPre ? "pré-release" : "version"} v${ver} disponible`,
+          message: isDowngrade
+            ? `Version stable v${ver} disponible (retour en canal Release)`
+            : `Nouvelle ${isPre ? "pré-release" : "version"} v${ver} disponible`,
           progress: 0,
         });
       });
@@ -1336,7 +1344,10 @@ if (!gotLock) {
         const releaseUrl = isSafeExternalUrl(targetRelease.html_url)
           ? targetRelease.html_url
           : GITHUB_RELEASES_URL;
-        if (latest && compareVersions(latest, app.getVersion()) > 0) {
+        const cmp = latest ? compareVersions(latest, app.getVersion()) : 0;
+        const isSwitchingBackToStable =
+          channel === "stable" && isCurrentPrerelease && !isPre && cmp < 0;
+        if (latest && (cmp > 0 || isSwitchingBackToStable)) {
           return setUpdateState({
             status: "available",
             channel,
@@ -1344,7 +1355,9 @@ if (!gotLock) {
             isPrerelease: isPre,
             releaseUrl,
             canAutoInstall: false,
-            message: `Nouvelle ${isPre ? "pré-release" : "version"} v${latest} disponible sur GitHub.`,
+            message: isSwitchingBackToStable
+              ? `Version stable v${latest} disponible sur GitHub (retour en canal Release).`
+              : `Nouvelle ${isPre ? "pré-release" : "version"} v${latest} disponible sur GitHub.`,
           });
         }
         if (!silent) {
