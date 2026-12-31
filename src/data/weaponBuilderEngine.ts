@@ -634,7 +634,58 @@ export function setPartAtPath(
   return { nextChildren: next, removedNames };
 }
 
-/** Auto-assemble a functional starter configuration for a firearm (filling all critical slots + standard mag) */
+const COLOR_VARIANT_TAGS = new Set(["fde", "black", "silver", "olive"]);
+
+interface FirearmVariantInfo {
+  kind: "base" | "color" | "faction" | "boss";
+  tag: string | null;
+}
+
+function parseFirearmVariant(firearmName: string): FirearmVariantInfo {
+  const bossMatch = firearmName.match(/^([A-Za-z0-9 ]+)'s\s+/i);
+  if (bossMatch) {
+    return { kind: "boss", tag: bossMatch[1].trim() };
+  }
+  const parenMatch = firearmName.match(/\(([^)]+)\)\s*$/);
+  if (parenMatch) {
+    const tag = parenMatch[1].trim();
+    return {
+      kind: COLOR_VARIANT_TAGS.has(tag.toLowerCase()) ? "color" : "faction",
+      tag,
+    };
+  }
+  return { kind: "base", tag: null };
+}
+
+function matchesFirearmVariant(
+  partName: string,
+  variant: FirearmVariantInfo,
+): boolean {
+  if (variant.kind === "base" || !variant.tag) return false;
+  const lower = partName.toLowerCase();
+  const tagLower = variant.tag.toLowerCase();
+  if (variant.kind === "boss") {
+    return lower.startsWith(`${tagLower}'s `);
+  }
+  if (lower.includes(`(${tagLower})`) || lower.includes(`(${tagLower},`)) {
+    return true;
+  }
+  // Known typo in game data: "Serpent Guad" instead of "Serpent Guard"
+  if (tagLower === "serpent guard" && lower.includes("(serpent guad)")) {
+    return true;
+  }
+  // Some FDE stocks omit parentheses (e.g. "Benelli M4 Collapsible Stock FDE")
+  if (tagLower === "fde" && /\bfde\b/i.test(partName)) {
+    return true;
+  }
+  return false;
+}
+
+function isNeutralStandardPartName(partName: string): boolean {
+  return !/\(/.test(partName) && !/'s\b/.test(partName);
+}
+
+/** Auto-assemble a functional starter configuration for a firearm (filling all critical slots + standard mag + matching variant parts) */
 export function buildStarterConfiguration(firearmCid: number): {
   rootChildren: Record<string, BuildNode>;
   ammoCid: number | null;
@@ -643,18 +694,66 @@ export function buildStarterConfiguration(firearmCid: number): {
   if (!firearm) return { rootChildren: {}, ammoCid: null };
 
   const rootChildren: Record<string, BuildNode> = {};
+  const variant = parseFirearmVariant(firearm.name);
+  const usedVariantPartCids = new Set<number>();
+
   const fwWords = firearm.name
     .toLowerCase()
+    .replace(/^([a-z0-9 ]+)'s\s+/i, "")
     .replace(/\([^)]*\)/g, "")
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 2);
 
-  const scoreCandidate = (part: WeaponPart): number => {
+  const hasVariantDescendant = (
+    part: WeaponPart,
+    depthLeft: number,
+    seen: Set<number>,
+  ): boolean => {
+    if (depthLeft <= 0 || !part.slots || part.slots.length === 0) return false;
+    for (const sl of part.slots) {
+      for (const cid of sl.a) {
+        if (usedVariantPartCids.has(cid) || seen.has(cid)) continue;
+        const child = PART_BY_CID.get(cid);
+        if (!child) continue;
+        if (matchesFirearmVariant(child.name, variant)) return true;
+        if (depthLeft > 1 && child.slots && child.slots.length > 0) {
+          seen.add(cid);
+          if (hasVariantDescendant(child, depthLeft - 1, seen)) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const scoreCandidate = (
+    part: WeaponPart,
+    preferVariantDescendants: boolean,
+  ): number => {
     let score = 0;
     const lower = part.name.toLowerCase();
-    // Prefer non-camo / non-boss standard parts
-    if (!/\(/.test(part.name) && !/'s\b/.test(part.name)) score += 30;
-    // Prefer vendor-buyable parts
+    const isVariantMatch = matchesFirearmVariant(part.name, variant);
+
+    if (isVariantMatch) {
+      // Strongly prefer parts matching this firearm's exact variant/boss/color
+      score += 500;
+    } else {
+      if (
+        preferVariantDescendants &&
+        variant.kind !== "base" &&
+        hasVariantDescendant(part, 2, new Set([part.cid]))
+      ) {
+        score += 180;
+      }
+      // Prefer non-camo / non-boss standard parts when falling back
+      if (isNeutralStandardPartName(part.name)) {
+        score += 30;
+      } else {
+        // Penalize parts belonging to a different variant/boss
+        score -= 60;
+      }
+    }
+
+    // Prefer vendor-buyable parts (less impact than variant match)
     if (part.v.length > 0) score += 25;
     // Prefer lower tier & lower price (factory stock)
     score -= part.tier * 4;
@@ -664,15 +763,19 @@ export function buildStarterConfiguration(firearmCid: number): {
       if (lower.includes(w)) score += 18;
     }
     // Prefer standard/milspec names
-    if (lower.includes("standard") || lower.includes("m4 ") || lower.includes("polymer")) {
+    if (
+      lower.includes("standard") ||
+      lower.includes("m4 ") ||
+      lower.includes("polymer")
+    ) {
       score += 6;
     }
-    // Avoid adapters if a direct stock exists
-    if (lower.includes("adapter")) score -= 8;
+    // Avoid adapters if a direct stock exists (unless it matches the variant or leads to one)
+    if (lower.includes("adapter") && !isVariantMatch) score -= 8;
     return score;
   };
 
-  const fillCritical = (
+  const fillCore = (
     slots: WeaponSlotDef[],
     targetMap: Record<string, BuildNode>,
     depth: number,
@@ -686,7 +789,8 @@ export function buildStarterConfiguration(firearmCid: number): {
         Boolean(sl.c) ||
         Boolean(sl.w) ||
         (depth === 0 && sl.s === "Magazine_F") ||
-        (depth === 1 && (sl.s === "Handguard_F" || sl.s === "HandGuard_F"));
+        (depth === 1 && (sl.s === "Handguard_F" || sl.s === "HandGuard_F")) ||
+        (depth >= 1 && sl.s === "Stock_F");
       if (!shouldFill) continue;
 
       const disabled = collectDisabledSockets(firearm, rootChildren);
@@ -700,17 +804,156 @@ export function buildStarterConfiguration(firearmCid: number): {
         );
       if (candidates.length === 0) continue;
 
-      candidates.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+      const preferDescendants =
+        variant.kind === "faction" || variant.kind === "boss";
+      candidates.sort(
+        (a, b) =>
+          scoreCandidate(b, preferDescendants) -
+          scoreCandidate(a, preferDescendants),
+      );
       const chosen = candidates[0];
+      if (matchesFirearmVariant(chosen.name, variant)) {
+        usedVariantPartCids.add(chosen.cid);
+      }
       const node = createBuildNodeWithWelded(chosen.cid);
       targetMap[sl.s] = node;
       if (chosen.slots && chosen.slots.length > 0) {
-        fillCritical(chosen.slots, node.children, depth + 1);
+        fillCore(chosen.slots, node.children, depth + 1);
       }
     }
   };
 
-  fillCritical(firearm.slots, rootChildren, 0);
+  // Pass 1: assemble all critical, welded, magazine, handguard, and stock-chain parts
+  fillCore(firearm.slots, rootChildren, 0);
+
+  // Pass 2: for faction & boss variants, also mount matching optional signature accessories
+  // (suppressors, muzzle devices, optics/mounts, foregrips, iron sights, lasers/lights, etc.)
+  if (variant.kind === "faction" || variant.kind === "boss") {
+    const OPTIONAL_SLOT_PRIORITY: Record<string, number> = {
+      Muzzle_F: 10,
+      GasBlock_F: 12,
+      Gastube_F: 14,
+      Stock_F: 16,
+      PistolGrip_F: 18,
+      Pistolgrip_F: 18,
+      Foregrip_F: 20,
+      Sight_F: 22,
+      Rail_Collimator_F: 24,
+      Rail_Colimator_F: 24,
+      Rail_Sight_F: 26,
+      Rail_Magnifier_F: 28,
+      Magnifier_F: 29,
+      Mount_F: 30,
+      Rail_UpperBack_F: 32,
+      RearSight_F: 34,
+      FrontSight_F: 36,
+      Rail_UpperFront_F: 38,
+      Rail_BottomMid_F: 40,
+      MLok_BottomMid_F: 41,
+      MLok_Bottommid_F: 41,
+      Rail_BottomFront_F: 42,
+      Rail_Right_F: 44,
+      Rail_Left_F: 46,
+    };
+
+    const getOptionalOrder = (sl: WeaponSlotDef): number =>
+      OPTIONAL_SLOT_PRIORITY[sl.s] ?? 60 + getSlotSortOrder(sl);
+
+    const fillVariantOptionals = (
+      slots: WeaponSlotDef[],
+      targetMap: Record<string, BuildNode>,
+      depth: number,
+    ): boolean => {
+      if (depth > 6) return false;
+      let mountedAnyVariant = false;
+      const sorted = [...slots].sort(
+        (a, b) => getOptionalOrder(a) - getOptionalOrder(b),
+      );
+
+      // First recurse into already-mounted nodes so direct rails (e.g. picatinny dust cover, handguard)
+      // claim matching variant optics/grips before empty side-mount slots are considered
+      for (const sl of sorted) {
+        const existing = targetMap[sl.s];
+        if (!existing) continue;
+        const existingPart = PART_BY_CID.get(existing.partCid);
+        if (existingPart?.slots && existingPart.slots.length > 0) {
+          if (
+            fillVariantOptionals(
+              existingPart.slots,
+              existing.children,
+              depth + 1,
+            )
+          ) {
+            mountedAnyVariant = true;
+          }
+        }
+      }
+
+      for (const sl of sorted) {
+        if (targetMap[sl.s]) continue;
+
+        const disabled = collectDisabledSockets(firearm, rootChildren);
+        if (isSlotDisabled(sl, disabled)) continue;
+
+        const available = sl.a
+          .map((cid) => PART_BY_CID.get(cid))
+          .filter(
+            (p): p is WeaponPart =>
+              Boolean(p) &&
+              !usedVariantPartCids.has(p!.cid) &&
+              !isPartDisabledBySockets(p!, disabled),
+          );
+        if (available.length === 0) continue;
+
+        // First look for direct variant matches in this slot
+        const directMatches = available.filter((p) =>
+          matchesFirearmVariant(p.name, variant),
+        );
+        if (directMatches.length > 0) {
+          directMatches.sort(
+            (a, b) => scoreCandidate(b, true) - scoreCandidate(a, true),
+          );
+          const chosen = directMatches[0];
+          usedVariantPartCids.add(chosen.cid);
+          const node = createBuildNodeWithWelded(chosen.cid);
+          targetMap[sl.s] = node;
+          mountedAnyVariant = true;
+          if (chosen.slots && chosen.slots.length > 0) {
+            fillCore(chosen.slots, node.children, depth + 1);
+            fillVariantOptionals(chosen.slots, node.children, depth + 1);
+          }
+          continue;
+        }
+
+        // Otherwise, check if a neutral adapter/mount/muzzle unlocks a direct variant descendant
+        const indirectMatches = available.filter((p) =>
+          hasVariantDescendant(p, 2, new Set([p.cid])),
+        );
+        if (indirectMatches.length > 0) {
+          indirectMatches.sort(
+            (a, b) => scoreCandidate(b, true) - scoreCandidate(a, true),
+          );
+          const chosen = indirectMatches[0];
+          const node = createBuildNodeWithWelded(chosen.cid);
+          targetMap[sl.s] = node;
+          const childMounted =
+            chosen.slots && chosen.slots.length > 0
+              ? fillVariantOptionals(chosen.slots, node.children, depth + 1)
+              : false;
+          if (childMounted) {
+            mountedAnyVariant = true;
+          } else {
+            // Roll back adapter if no variant descendant could actually be mounted
+            delete targetMap[sl.s];
+          }
+        }
+      }
+
+      return mountedAnyVariant;
+    };
+
+    fillVariantOptionals(firearm.slots, rootChildren, 0);
+  }
 
   const compatAmmo = getCompatibleAmmo(firearm.cal);
   const defaultAmmo =
