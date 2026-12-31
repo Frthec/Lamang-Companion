@@ -5,6 +5,7 @@ import {
   BookOpen,
   Hammer,
   FlaskConical,
+  Wrench,
   CheckSquare,
   Map as MapIcon,
 } from "lucide-react";
@@ -24,12 +25,19 @@ import {
   formatUsd,
   getDisassemblyTacMapRegions,
 } from "../data/productionData";
+import {
+  FIREARMS,
+  FIREARM_BY_CID,
+  WEAPON_CATEGORY_LABELS,
+  getCaliberLabel,
+  type WeaponBuild,
+} from "../data/weaponBuilderEngine";
 import { evaluateMathExpression } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
 
 interface SpotlightItem {
   id: string;
-  kind: "calc" | "wiki" | "hideout" | "production" | "todo" | "tacmap";
+  kind: "calc" | "wiki" | "hideout" | "production" | "armory" | "todo" | "tacmap";
   title: string;
   subtitle: string;
   badge?: string;
@@ -73,6 +81,7 @@ export function SpotlightApp() {
   const [activeChar, setActiveChar] = useState<CharacterProfile>(DEFAULT_CHARACTERS[0]);
   const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [weaponBuilds, setWeaponBuilds] = useState<WeaponBuild[]>([]);
   const [hideout, setHideout] = useState<HideoutState>(() =>
     normalizeLoadedHideoutState(null),
   );
@@ -85,14 +94,16 @@ export function SpotlightApp() {
       const prevLoaded = loadedWikiPathRef.current;
       loadedWikiPathRef.current = cfg.wikiPath;
       try {
-        const [scanned, td, ho] = await Promise.all([
+        const [scanned, td, ho, wb] = await Promise.all([
           window.gzw.scanWiki(cfg.wikiPath),
           window.gzw.loadTodos(cfg.wikiPath),
           window.gzw.loadHideout(cfg.wikiPath),
+          window.gzw.loadWeaponBuilds ? window.gzw.loadWeaponBuilds(cfg.wikiPath) : Promise.resolve([]),
         ]);
         setEntries(scanned);
         setTodos(td);
         setHideout(normalizeLoadedHideoutState(ho, chars.map((c) => c.id)));
+        if (Array.isArray(wb)) setWeaponBuilds(wb as WeaponBuild[]);
       } catch {
         loadedWikiPathRef.current = prevLoaded;
       }
@@ -114,6 +125,11 @@ export function SpotlightApp() {
     const unsubHideout = window.gzw.onHideoutUpdated((next) =>
       setHideout(normalizeLoadedHideoutState(next)),
     );
+    const unsubWeaponBuilds = window.gzw.onWeaponBuildsUpdated
+      ? window.gzw.onWeaponBuildsUpdated((next) => {
+          if (Array.isArray(next)) setWeaponBuilds(next as WeaponBuild[]);
+        })
+      : () => {};
     const unsubCfg = window.gzw.onConfigUpdated((cfg) => {
       loadForConfig(cfg).catch(() => {});
     });
@@ -121,6 +137,7 @@ export function SpotlightApp() {
       unsubFocus();
       unsubTodos();
       unsubHideout();
+      unsubWeaponBuilds();
       unsubCfg();
     };
   }, []);
@@ -133,7 +150,7 @@ export function SpotlightApp() {
       (t) => !t.done && getTodoCharacterId(t) === activeChar.id,
     );
 
-    // Quand la barre de recherche est vide : afficher uniquement les 4 onglets principaux
+    // Quand la barre de recherche est vide : afficher uniquement les onglets principaux
     if (!ql) {
       return [
         {
@@ -167,6 +184,14 @@ export function SpotlightApp() {
               tab: "production",
               characterId: activeChar.id,
             }),
+        },
+        {
+          id: "tab-armory",
+          kind: "armory",
+          title: "Armurerie (Builds Armes)",
+          subtitle: `${FIREARMS.length} armes, stats complètes, codes de partage et ${weaponBuilds.length} build(s) sauvegardé(s)`,
+          badge: weaponBuilds.length > 0 ? `${weaponBuilds.length} builds` : "Onglet",
+          action: () => window.gzw.openFromSpotlight({ tab: "armory" }),
         },
         {
           id: "tab-todo",
@@ -210,7 +235,7 @@ export function SpotlightApp() {
       });
     }
 
-    // 2. Raccourci TacMap
+    // 2. Raccourci TacMap / Armurerie
     if ("tacmap carte map".includes(ql) || ql.includes("map")) {
       items.push({
         id: "open-tacmap",
@@ -219,6 +244,17 @@ export function SpotlightApp() {
         subtitle: "Afficher la carte interactive sur le 2e écran",
         badge: "Carte",
         action: () => window.gzw.openFromSpotlight({ tab: "tacmap" }),
+      });
+    }
+
+    if ("armurerie build arme gunsmith loadout".includes(ql) || ql.includes("build") || ql.includes("armur")) {
+      items.push({
+        id: "open-armory",
+        kind: "armory",
+        title: "Ouvrir l'Armurerie (Builds Armes)",
+        subtitle: `Constructeur d'armes (${FIREARMS.length} armes, ${weaponBuilds.length} builds locaux)`,
+        badge: "Armurerie",
+        action: () => window.gzw.openFromSpotlight({ tab: "armory" }),
       });
     }
 
@@ -308,6 +344,50 @@ export function SpotlightApp() {
       });
     }
 
+    // 4b. Builds sauvegardés (Armurerie)
+    for (const b of weaponBuilds) {
+      const fw = FIREARM_BY_CID.get(b.firearmCid);
+      const hay = normalizeSearch(`${b.name} ${fw?.name || ""} ${b.notes || ""}`);
+      if (!hay.includes(normQ)) continue;
+      items.push({
+        id: `wb-${b.id}`,
+        kind: "armory",
+        title: b.name,
+        subtitle: fw
+          ? `Build sauvegardé • ${fw.name} (${getCaliberLabel(fw.cal)})`
+          : "Build d'arme sauvegardé",
+        badge: "Build",
+        action: () =>
+          window.gzw.openFromSpotlight({
+            tab: "armory",
+            buildId: b.id,
+          }),
+      });
+    }
+
+    // 4c. Armes de l'Armurerie (top 4 correspondances)
+    let fwHits = 0;
+    for (const fw of FIREARMS) {
+      if (fwHits >= 4) break;
+      const hay = normalizeSearch(
+        `${fw.name} ${fw.mfr} ${getCaliberLabel(fw.cal)} ${WEAPON_CATEGORY_LABELS[fw.cat]}`,
+      );
+      if (!hay.includes(normQ)) continue;
+      fwHits++;
+      items.push({
+        id: `armory-fw-${fw.id}`,
+        kind: "armory",
+        title: `Configurer ${fw.name}`,
+        subtitle: `${WEAPON_CATEGORY_LABELS[fw.cat]} • ${getCaliberLabel(fw.cal)} • ${fw.rpm} RPM`,
+        badge: "Armurerie",
+        action: () =>
+          window.gzw.openFromSpotlight({
+            tab: "armory",
+            firearmCid: fw.cid,
+          }),
+      });
+    }
+
     // 5. Fiches du Wiki (nom FR/EN, marchand, lieu, alias, contenu — sans accents)
     const matched = searchWikiEntries(entries, q, "ALL", 20);
     for (const e of matched) {
@@ -326,7 +406,7 @@ export function SpotlightApp() {
     }
 
     return items.slice(0, 30);
-  }, [query, entries, todos, hideout, activeChar]);
+  }, [query, entries, todos, hideout, weaponBuilds, activeChar]);
 
   useEffect(() => {
     setSelectedIdx(0);
@@ -365,6 +445,8 @@ export function SpotlightApp() {
         return <Hammer size={17} color="#f59e0b" />;
       case "production":
         return <FlaskConical size={17} color="#10b981" />;
+      case "armory":
+        return <Wrench size={17} color="#fbbf24" />;
       case "todo":
         return <CheckSquare size={17} color="#38bdf8" />;
       case "tacmap":

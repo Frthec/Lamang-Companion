@@ -10,6 +10,7 @@ import {
   Settings,
   Download,
   RefreshCw,
+  Wrench,
 } from "lucide-react";
 import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type MainTab, type TodoItem, type UpdateState, type WikiEntryMeta } from "./types";
 import {
@@ -24,9 +25,11 @@ import {
   type HideoutState,
   type HideoutStationDef,
 } from "./data/hideoutData";
+import type { WeaponBuild } from "./data/weaponBuilderEngine";
 import { WikiTab } from "./components/WikiTab";
 import { HideoutTab } from "./components/HideoutTab";
 import { ProductionTab } from "./components/ProductionTab";
+import { WeaponBuilderTab } from "./components/WeaponBuilderTab";
 import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
 import { SpotlightApp } from "./components/SpotlightApp";
@@ -59,7 +62,21 @@ function MainCompanionApp() {
     HIDEOUT_STATIONS[0].id,
   );
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
+  const [selectedFirearmCid, setSelectedFirearmCid] = useState<number | null>(null);
+  const [selectedBuildId, setSelectedBuildId] = useState<string | null>(null);
   const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [weaponBuilds, setWeaponBuilds] = useState<WeaponBuild[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("lamang_weapon_builds");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [hideout, setHideout] = useState<HideoutState>(() =>
     normalizeLoadedHideoutState(null),
   );
@@ -100,18 +117,23 @@ function MainCompanionApp() {
   }, []);
 
   const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
-    if (!wikiPath) return;
-    const [scanned, td, ho] = await Promise.all([
+    if (!wikiPath || !window.gzw) return;
+    const [scanned, td, ho, wb] = await Promise.all([
       window.gzw.scanWiki(wikiPath),
       window.gzw.loadTodos(wikiPath),
       window.gzw.loadHideout(wikiPath),
+      window.gzw.loadWeaponBuilds ? window.gzw.loadWeaponBuilds(wikiPath) : Promise.resolve([]),
     ]);
     setEntries(scanned);
     setTodos(td);
     setHideout(normalizeLoadedHideoutState(ho, charIds));
+    if (Array.isArray(wb)) {
+      setWeaponBuilds(wb as WeaponBuild[]);
+    }
   };
 
   useEffect(() => {
+    if (!window.gzw) return;
     window.gzw.getConfig().then((cfg) => {
       setConfig(cfg);
       if (cfg.wikiPath) loadWorkspaceData(cfg.wikiPath, (cfg.characters || DEFAULT_CHARACTERS).map((c) => c.id));
@@ -122,6 +144,8 @@ function MainCompanionApp() {
       if (target.entryPath) setSelectedWikiPath(target.entryPath);
       if (target.stationId) setSelectedStationId(target.stationId);
       if (target.recipeId) setSelectedRecipeId(target.recipeId);
+      if (typeof target.firearmCid === "number") setSelectedFirearmCid(target.firearmCid);
+      if (target.buildId) setSelectedBuildId(target.buildId);
       if (target.characterId) {
         setConfig((c) => {
           const matched = (c.characters || DEFAULT_CHARACTERS).find(
@@ -139,6 +163,11 @@ function MainCompanionApp() {
     const unsubHideout = window.gzw.onHideoutUpdated((next) =>
       setHideout(normalizeLoadedHideoutState(next)),
     );
+    const unsubWeaponBuilds = window.gzw.onWeaponBuildsUpdated
+      ? window.gzw.onWeaponBuildsUpdated((next) => {
+          if (Array.isArray(next)) setWeaponBuilds(next as WeaponBuild[]);
+        })
+      : () => {};
 
     const unsubCfg = window.gzw.onConfigUpdated((cfg) => setConfig(cfg));
     window.gzw.getUpdateState?.().then((st) => st && setUpdateState(st)).catch(() => {});
@@ -149,6 +178,7 @@ function MainCompanionApp() {
       unsubNav();
       unsubTodos();
       unsubHideout();
+      unsubWeaponBuilds();
       unsubCfg();
       unsubUpdate();
     };
@@ -164,7 +194,7 @@ function MainCompanionApp() {
       const sc = config.shortcuts || DEFAULT_SHORTCUTS;
       if (matchesShortcut(e, sc.spotlightLocal)) {
         e.preventDefault();
-        window.gzw.toggleSpotlight();
+        window.gzw?.toggleSpotlight();
       } else if (matchesShortcut(e, sc.tabWiki)) {
         e.preventDefault();
         setTab("wiki");
@@ -180,6 +210,9 @@ function MainCompanionApp() {
       } else if (matchesShortcut(e, sc.tabProduction || DEFAULT_SHORTCUTS.tabProduction)) {
         e.preventDefault();
         setTab("production");
+      } else if (matchesShortcut(e, sc.tabArmory || DEFAULT_SHORTCUTS.tabArmory)) {
+        e.preventDefault();
+        setTab("armory");
       } else if (matchesShortcut(e, sc.toggleMode)) {
         e.preventDefault();
         handleCycleCharacter();
@@ -279,7 +312,19 @@ function MainCompanionApp() {
   const handleSaveHideout = async (next: HideoutState) => {
     setHideout(next);
     if (config.wikiPath) {
-      await window.gzw.saveHideout(config.wikiPath, next);
+      await window.gzw?.saveHideout(config.wikiPath, next);
+    }
+  };
+
+  const handleSaveWeaponBuilds = async (next: WeaponBuild[]) => {
+    setWeaponBuilds(next);
+    try {
+      window.localStorage.setItem("lamang_weapon_builds", JSON.stringify(next));
+    } catch {
+      // ignore storage quota
+    }
+    if (window.gzw?.saveWeaponBuilds) {
+      await window.gzw.saveWeaponBuilds(config.wikiPath, next);
     }
   };
 
@@ -442,6 +487,15 @@ function MainCompanionApp() {
               <FlaskConical size={15} /> Production
             </button>
             <button
+              className={`nav-tab ${tab === "armory" ? "active" : ""}`}
+              onClick={() => setTab("armory")}
+            >
+              <Wrench size={15} /> Armurerie
+              {weaponBuilds.length > 0 && (
+                <span className="badge-pill">{weaponBuilds.length}</span>
+              )}
+            </button>
+            <button
               className={`nav-tab ${tab === "todo" ? "active" : ""}`}
               onClick={() => setTab("todo")}
             >
@@ -482,7 +536,7 @@ function MainCompanionApp() {
           <button
             className="btn"
             title="Ouvrir le Spotlight flottant (Alt+Espace ou Ctrl+K)"
-            onClick={() => window.gzw.toggleSpotlight()}
+            onClick={() => window.gzw?.toggleSpotlight()}
           >
             <Search size={14} /> Spotlight
           </button>
@@ -507,12 +561,12 @@ function MainCompanionApp() {
             }
             onClick={async () => {
               if (updateState.status === "downloaded") {
-                window.gzw.installUpdate();
+                window.gzw?.installUpdate();
               } else if (updateState.status === "available") {
                 setSettingsOpen(true);
               } else {
                 notify("Vérification des mises à jour...");
-                const res = await window.gzw.checkForUpdates();
+                const res = await window.gzw?.checkForUpdates();
                 if (res?.message) notify(res.message);
               }
             }}
@@ -588,6 +642,24 @@ function MainCompanionApp() {
               setTab("wiki");
             }}
             onPushRecipeToTodo={handlePushTotalsToTodo}
+          />
+        </div>
+
+        <div className={`tab-pane ${tab !== "armory" ? "hidden" : ""}`}>
+          <WeaponBuilderTab
+            wikiPath={config.wikiPath}
+            activeChar={activeChar}
+            wikiByName={wikiByName}
+            savedBuilds={weaponBuilds}
+            onSaveBuilds={handleSaveWeaponBuilds}
+            selectedFirearmCid={selectedFirearmCid}
+            selectedBuildId={selectedBuildId}
+            onOpenWikiEntry={(e) => {
+              setSelectedWikiPath(e.relativePath);
+              setTab("wiki");
+            }}
+            onPushPartsToTodo={handlePushTotalsToTodo}
+            notify={notify}
           />
         </div>
 

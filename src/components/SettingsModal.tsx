@@ -56,6 +56,11 @@ const SHORTCUT_FIELDS: {
     description: "Afficher les recettes, démontages et arbres de quêtes",
   },
   {
+    key: "tabArmory",
+    label: "Onglet Armurerie (Builds)",
+    description: "Afficher le constructeur de builds d'armes et accessoires",
+  },
+  {
     key: "toggleMode",
     label: "Personnage suivant",
     description: "Bascule rapidement vers le personnage suivant (jusqu'à 4)",

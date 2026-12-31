@@ -1,5 +1,5 @@
 export type TodoMode = "PVE" | "PVP";
-export type MainTab = "wiki" | "hideout" | "production" | "todo" | "tacmap";
+export type MainTab = "wiki" | "hideout" | "production" | "armory" | "todo" | "tacmap";
 
 export interface CharacterProfile {
   id: string;
@@ -49,6 +49,7 @@ export interface AppShortcuts {
   tabTodo: string;
   tabTacmap: string;
   tabProduction: string;
+  tabArmory: string;
   toggleMode: string;
   openSettings: string;
 }
@@ -61,6 +62,7 @@ export const DEFAULT_SHORTCUTS: AppShortcuts = {
   tabTodo: "Ctrl+3",
   tabTacmap: "Ctrl+4",
   tabProduction: "Ctrl+5",
+  tabArmory: "Ctrl+6",
   toggleMode: "Ctrl+M",
   openSettings: "Ctrl+,",
 };
@@ -87,6 +89,8 @@ export interface SpotlightTarget {
   entryPath?: string;
   stationId?: string;
   recipeId?: string;
+  firearmCid?: number;
+  buildId?: string;
   mode?: TodoMode;
   characterId?: string;
 }
@@ -130,6 +134,8 @@ export interface GzwApi {
     wikiPath: string,
     state: Record<string, string[]>,
   ) => Promise<boolean>;
+  loadWeaponBuilds: (wikiPath?: string) => Promise<unknown[]>;
+  saveWeaponBuilds: (wikiPath: string, builds: unknown[]) => Promise<boolean>;
   toggleSpotlight: () => Promise<void>;
   hideSpotlight: () => Promise<void>;
   openFromSpotlight: (target: SpotlightTarget) => Promise<void>;
@@ -142,6 +148,7 @@ export interface GzwApi {
   onProductionQuestsUpdated: (
     cb: (state: Record<string, string[]>) => void,
   ) => () => void;
+  onWeaponBuildsUpdated: (cb: (builds: unknown[]) => void) => () => void;
   onConfigUpdated: (cb: (cfg: AppConfig) => void) => () => void;
   getUpdateState: () => Promise<UpdateState>;
   checkForUpdates: () => Promise<UpdateState>;

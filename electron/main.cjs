@@ -20,6 +20,7 @@ const SUPPORTED_EXTS = new Set([".md", ".markdown", ".txt"]);
 const TODO_FILENAME = "todo.json";
 const HIDEOUT_FILENAME = "hideout.json";
 const PRODUCTION_QUESTS_FILENAME = "production-quests.json";
+const WEAPON_BUILDS_FILENAME = "weapon-builds.json";
 const GITHUB_OWNER = "Frthec";
 const GITHUB_REPO = "Lamang-Companion";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
@@ -201,6 +202,7 @@ function loadConfig() {
     tabTodo: "Ctrl+3",
     tabTacmap: "Ctrl+4",
     tabProduction: "Ctrl+5",
+    tabArmory: "Ctrl+6",
     toggleMode: "Ctrl+M",
     openSettings: "Ctrl+,",
   };
@@ -990,6 +992,25 @@ if (!gotLock) {
         state && typeof state === "object" && !Array.isArray(state) ? state : {};
       await writeFileAtomicQueued(p, JSON.stringify(safeState, null, 2));
       broadcastState("productionQuests:updated", safeState);
+      return true;
+    });
+
+    ipcMain.handle("weaponBuilds:load", async (_e, wikiPath) => {
+      const p = getDataFilePath(wikiPath, WEAPON_BUILDS_FILENAME);
+      try {
+        const raw = await fs.promises.readFile(p, "utf-8");
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    });
+
+    ipcMain.handle("weaponBuilds:save", async (_e, wikiPath, builds) => {
+      const p = getDataFilePath(wikiPath, WEAPON_BUILDS_FILENAME);
+      const safeBuilds = Array.isArray(builds) ? builds : [];
+      await writeFileAtomicQueued(p, JSON.stringify(safeBuilds, null, 2));
+      broadcastState("weaponBuilds:updated", safeBuilds);
       return true;
     });
 

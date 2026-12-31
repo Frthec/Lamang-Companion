@@ -96,7 +96,8 @@
           "!todo.json",
           "!hideout.json",
           "!config.json",
-          "!production-quests.json"
+          "!production-quests.json",
+          "!weapon-builds.json"
         ]
       }
     ]
