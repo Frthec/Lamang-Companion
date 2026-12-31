@@ -1,5 +1,5 @@
 export type TodoMode = "PVE" | "PVP";
-export type MainTab = "wiki" | "hideout" | "production" | "todo" | "tacmap";
+export type MainTab = "wiki" | "hideout" | "production" | "armory" | "todo" | "tacmap";
 
 export interface CharacterProfile {
   id: string;
@@ -48,6 +48,8 @@ export interface AppShortcuts {
   tabHideout: string;
   tabTodo: string;
   tabTacmap: string;
+  tabProduction: string;
+  tabArmory: string;
   toggleMode: string;
   openSettings: string;
 }
@@ -59,6 +61,8 @@ export const DEFAULT_SHORTCUTS: AppShortcuts = {
   tabHideout: "Ctrl+2",
   tabTodo: "Ctrl+3",
   tabTacmap: "Ctrl+4",
+  tabProduction: "Ctrl+5",
+  tabArmory: "Ctrl+6",
   toggleMode: "Ctrl+M",
   openSettings: "Ctrl+,",
 };
@@ -69,10 +73,13 @@ export interface DisplayInfo {
   isPrimary: boolean;
 }
 
+export type UpdateChannel = "stable" | "prerelease";
+
 export interface AppConfig {
   wikiPath: string;
   spotlightShortcut: string;
   spotlightDisplay?: string;
+  updateChannel?: UpdateChannel;
   shortcuts: AppShortcuts;
   spotlightRegistered?: boolean;
   mode: TodoMode;
@@ -85,6 +92,8 @@ export interface SpotlightTarget {
   entryPath?: string;
   stationId?: string;
   recipeId?: string;
+  firearmCid?: number;
+  buildId?: string;
   mode?: TodoMode;
   characterId?: string;
 }
@@ -102,6 +111,8 @@ export interface UpdateState {
   status: UpdateStatusKind;
   currentVersion: string;
   latestVersion?: string;
+  channel?: UpdateChannel;
+  isPrerelease?: boolean;
   progress?: number;
   message?: string;
   releaseUrl: string;
@@ -128,6 +139,8 @@ export interface GzwApi {
     wikiPath: string,
     state: Record<string, string[]>,
   ) => Promise<boolean>;
+  loadWeaponBuilds: (wikiPath?: string) => Promise<unknown[]>;
+  saveWeaponBuilds: (wikiPath: string, builds: unknown[]) => Promise<boolean>;
   toggleSpotlight: () => Promise<void>;
   hideSpotlight: () => Promise<void>;
   openFromSpotlight: (target: SpotlightTarget) => Promise<void>;
@@ -140,6 +153,7 @@ export interface GzwApi {
   onProductionQuestsUpdated: (
     cb: (state: Record<string, string[]>) => void,
   ) => () => void;
+  onWeaponBuildsUpdated: (cb: (builds: unknown[]) => void) => () => void;
   onConfigUpdated: (cb: (cfg: AppConfig) => void) => () => void;
   getUpdateState: () => Promise<UpdateState>;
   checkForUpdates: () => Promise<UpdateState>;

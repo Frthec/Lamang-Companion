@@ -20,10 +20,13 @@ const SUPPORTED_EXTS = new Set([".md", ".markdown", ".txt"]);
 const TODO_FILENAME = "todo.json";
 const HIDEOUT_FILENAME = "hideout.json";
 const PRODUCTION_QUESTS_FILENAME = "production-quests.json";
+const WEAPON_BUILDS_FILENAME = "weapon-builds.json";
 const GITHUB_OWNER = "Frthec";
-const GITHUB_REPO = "gzw-companion-fr";
+const GITHUB_REPO = "Lamang-Companion";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
+const GITHUB_API_RELEASES = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=20`;
+const ALLOWED_WEBVIEW_HOSTS = new Set(["gzwtacmap.com", "www.gzwtacmap.com"]);
 
 let autoUpdater = null;
 try {
@@ -34,6 +37,8 @@ try {
 
 let mainWindow = null;
 let spotlightWindow = null;
+
+app.setName("Lamang Companion");
 
 // Enregistrement du protocole personnalisé pour charger les images locales du wiki sans erreur CORS
 protocol.registerSchemesAsPrivileged([
@@ -66,19 +71,154 @@ function getBundledWikiPath() {
   return "";
 }
 
-function isBundledWikiPath(p) {
-  if (!p) return false;
-  const resolved = path.resolve(p);
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedWebviewUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" && ALLOWED_WEBVIEW_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function isPathInsideDir(targetPath, rootDir) {
+  const rel = path.relative(rootDir, targetPath);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+async function resolveSafeWikiFile(filePath, allowedExts = null) {
+  if (typeof filePath !== "string" || !filePath.trim()) return null;
+  const cfg = loadConfig();
   const bundled = getBundledWikiPath();
-  if (!bundled) return false;
-  const normBundled = path.resolve(bundled);
-  return resolved === normBundled || resolved.startsWith(normBundled + path.sep);
+  const candidates = [cfg.wikiPath, bundled].filter(Boolean);
+  if (candidates.length === 0) return null;
+
+  const tryResolveTarget = async (target) => {
+    let realTarget;
+    try {
+      realTarget = await fs.promises.realpath(target);
+      const stat = await fs.promises.stat(realTarget);
+      if (!stat.isFile()) return null;
+    } catch {
+      return null;
+    }
+
+    if (allowedExts) {
+      const ext = path.extname(realTarget).toLowerCase();
+      if (!allowedExts.has(ext)) return null;
+    }
+
+    for (const root of candidates) {
+      try {
+        const realRoot = await fs.promises.realpath(root);
+        if (isPathInsideDir(realTarget, realRoot)) {
+          return realTarget;
+        }
+      } catch {
+        // ignore missing root
+      }
+    }
+    return null;
+  };
+
+  const direct = await tryResolveTarget(filePath);
+  if (direct) return direct;
+
+  // Fallback: if user configured a custom wikiPath that lacks newly bundled assets (e.g. images/armory/*),
+  // look up the same relative path inside the bundled wiki directory.
+  if (cfg.wikiPath && bundled && path.resolve(cfg.wikiPath) !== path.resolve(bundled)) {
+    const rel = path.relative(cfg.wikiPath, filePath);
+    if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+      const fallback = await tryResolveTarget(path.join(bundled, rel));
+      if (fallback) return fallback;
+    }
+  }
+  return null;
+}
+
+async function resolveSafeWikiRelativeFile(relPath, allowedExts = null) {
+  if (typeof relPath !== "string" || !relPath.trim()) return null;
+  const normalizedRel = relPath.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!normalizedRel || normalizedRel.includes("..")) return null;
+  const cfg = loadConfig();
+  const roots = [cfg.wikiPath, getBundledWikiPath()].filter(Boolean);
+  for (const root of roots) {
+    const resolved = await resolveSafeWikiFile(path.join(root, normalizedRel), allowedExts);
+    if (resolved) return resolved;
+  }
+  return null;
+}
+
+const fileWriteQueues = new Map();
+let atomicWriteSeq = 0;
+
+function writeFileAtomicQueued(filePath, content) {
+  const prev = fileWriteQueues.get(filePath) || Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+      const tmpPath = `${filePath}.tmp-${process.pid}-${++atomicWriteSeq}`;
+      try {
+        await fs.promises.writeFile(tmpPath, content, "utf-8");
+        await fs.promises.rename(tmpPath, filePath);
+      } catch (err) {
+        await fs.promises.unlink(tmpPath).catch(() => {});
+        throw err;
+      }
+    });
+  fileWriteQueues.set(filePath, next);
+  next.finally(() => {
+    if (fileWriteQueues.get(filePath) === next) {
+      fileWriteQueues.delete(filePath);
+    }
+  });
+  return next;
 }
 
 function getDataFilePath(_wikiPath, filename) {
   const userDataDir = app.getPath("userData");
   fs.mkdirSync(userDataDir, { recursive: true });
   return path.join(userDataDir, filename);
+}
+
+function migrateLegacyUserData() {
+  try {
+    const appDataDir = app.getPath("appData");
+    const currentDir = app.getPath("userData");
+    const legacyDirs = ["gzw-companion", "GZW Companion"]
+      .map((name) => path.join(appDataDir, name))
+      .filter((dir) => path.resolve(dir) !== path.resolve(currentDir));
+    const filesToMigrate = [
+      "config.json",
+      TODO_FILENAME,
+      HIDEOUT_FILENAME,
+      PRODUCTION_QUESTS_FILENAME,
+    ];
+    for (const legacyDir of legacyDirs) {
+      if (!fs.existsSync(legacyDir)) continue;
+      fs.mkdirSync(currentDir, { recursive: true });
+      for (const file of filesToMigrate) {
+        const src = path.join(legacyDir, file);
+        const dst = path.join(currentDir, file);
+        if (fs.existsSync(src) && !fs.existsSync(dst)) {
+          fs.copyFileSync(src, dst);
+        }
+      }
+    }
+  } catch {
+    // ignore migration errors
+  }
 }
 
 let cachedConfig = null;
@@ -92,6 +232,8 @@ function loadConfig() {
     tabHideout: "Ctrl+2",
     tabTodo: "Ctrl+3",
     tabTacmap: "Ctrl+4",
+    tabProduction: "Ctrl+5",
+    tabArmory: "Ctrl+6",
     toggleMode: "Ctrl+M",
     openSettings: "Ctrl+,",
   };
@@ -99,10 +241,12 @@ function loadConfig() {
     { id: "PVE", name: "Perso 1", mode: "PVE", faction: "LRI" },
     { id: "PVP", name: "Perso 2", mode: "PVP", faction: "Mithras" },
   ];
+  const defaultUpdateChannel = /-/.test(app.getVersion()) ? "prerelease" : "stable";
   const defaults = {
     wikiPath: "",
     spotlightShortcut: "Alt+Space",
     spotlightDisplay: "cursor",
+    updateChannel: defaultUpdateChannel,
     shortcuts: defaultShortcuts,
     mode: "PVE",
     characters: defaultCharacters,
@@ -115,28 +259,46 @@ function loadConfig() {
       cachedConfig = { ...defaults, wikiPath: getBundledWikiPath() };
       return cachedConfig;
     }
-    const raw = JSON.parse(fs.readFileSync(p, "utf-8"));
+    const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+    const raw =
+      parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     const mergedShortcuts = {
       ...defaultShortcuts,
-      ...(raw.shortcuts && typeof raw.shortcuts === "object" ? raw.shortcuts : {}),
+      ...(raw.shortcuts && typeof raw.shortcuts === "object" && !Array.isArray(raw.shortcuts)
+        ? raw.shortcuts
+        : {}),
     };
-    if (!raw.shortcuts?.spotlightGlobal && raw.spotlightShortcut) {
+    if (!raw.shortcuts?.spotlightGlobal && typeof raw.spotlightShortcut === "string") {
       mergedShortcuts.spotlightGlobal = raw.spotlightShortcut;
     }
-    const characters =
-      Array.isArray(raw.characters) && raw.characters.length > 0
-        ? raw.characters.slice(0, 4)
-        : defaultCharacters;
+    const validChars = Array.isArray(raw.characters)
+      ? raw.characters
+          .filter(
+            (c) =>
+              c &&
+              typeof c === "object" &&
+              typeof c.id === "string" &&
+              c.id.trim() !== "" &&
+              typeof c.name === "string",
+          )
+          .slice(0, 4)
+      : [];
+    const characters = validChars.length > 0 ? validChars : defaultCharacters;
     const activeCharacterId = characters.some((c) => c.id === raw.activeCharacterId)
       ? raw.activeCharacterId
       : characters[0].id;
+    const updateChannel =
+      raw.updateChannel === "prerelease" || raw.updateChannel === "stable"
+        ? raw.updateChannel
+        : defaultUpdateChannel;
     const bundledWiki = getBundledWikiPath();
     const rawWiki = typeof raw.wikiPath === "string" ? resolveHome(raw.wikiPath) : "";
-    const wikiPath = bundledWiki || (rawWiki && fs.existsSync(rawWiki) ? rawWiki : "");
+    const wikiPath = (rawWiki && fs.existsSync(rawWiki) ? rawWiki : "") || bundledWiki;
     cachedConfig = {
       ...defaults,
       ...raw,
       wikiPath,
+      updateChannel,
       spotlightShortcut: mergedShortcuts.spotlightGlobal,
       shortcuts: mergedShortcuts,
       characters,
@@ -151,22 +313,38 @@ function loadConfig() {
 
 function saveConfig(next) {
   const current = loadConfig();
+  const patch =
+    next && typeof next === "object" && !Array.isArray(next) ? next : {};
   const nextShortcuts = {
     ...current.shortcuts,
-    ...(next.shortcuts && typeof next.shortcuts === "object" ? next.shortcuts : {}),
+    ...(patch.shortcuts && typeof patch.shortcuts === "object" && !Array.isArray(patch.shortcuts)
+      ? patch.shortcuts
+      : {}),
   };
-  if (typeof next.spotlightShortcut === "string") {
-    nextShortcuts.spotlightGlobal = next.spotlightShortcut;
+  if (typeof patch.spotlightShortcut === "string") {
+    nextShortcuts.spotlightGlobal = patch.spotlightShortcut;
   }
   const merged = {
     ...current,
-    ...next,
+    ...patch,
+    updateChannel:
+      patch.updateChannel === "prerelease" || patch.updateChannel === "stable"
+        ? patch.updateChannel
+        : current.updateChannel,
     spotlightShortcut: nextShortcuts.spotlightGlobal,
     shortcuts: nextShortcuts,
   };
+  if (!Array.isArray(merged.characters) || merged.characters.length === 0) {
+    merged.characters = current.characters;
+  } else {
+    merged.characters = merged.characters.slice(0, 4);
+  }
+  if (!merged.characters.some((c) => c.id === merged.activeCharacterId)) {
+    merged.activeCharacterId = merged.characters[0].id;
+  }
   cachedConfig = merged;
   const serialized = JSON.stringify(merged, null, 2);
-  fs.promises.writeFile(getConfigPath(), serialized, "utf-8").catch(() => {});
+  writeFileAtomicQueued(getConfigPath(), serialized).catch(() => {});
   return merged;
 }
 
@@ -190,20 +368,85 @@ function getAppUrl(hash = "") {
   return hash ? `${base}#${hash}` : base;
 }
 
+function isInternalAppUrl(targetUrl) {
+  try {
+    const devUrl = process.env.VITE_DEV_SERVER_URL;
+    if (devUrl) {
+      return new URL(targetUrl).origin === new URL(devUrl).origin;
+    }
+    const baseHref = pathToFileURL(path.join(__dirname, "..", "dist", "index.html")).href;
+    return targetUrl === baseHref || targetUrl.startsWith(`${baseHref}#`);
+  } catch {
+    return false;
+  }
+}
+
+function getSanitizedWindowBounds(rawBounds) {
+  const fallback = { width: 1360, height: 880 };
+  if (!rawBounds || typeof rawBounds !== "object") return fallback;
+  const width = Math.max(960, Number(rawBounds.width) || fallback.width);
+  const height = Math.max(640, Number(rawBounds.height) || fallback.height);
+  if (typeof rawBounds.x !== "number" || typeof rawBounds.y !== "number") {
+    return { width, height };
+  }
+  const displays = screen.getAllDisplays();
+  const visibleOnSomeDisplay = displays.some(({ workArea }) => {
+    const overlapW =
+      Math.min(rawBounds.x + width, workArea.x + workArea.width) -
+      Math.max(rawBounds.x, workArea.x);
+    const overlapH =
+      Math.min(rawBounds.y + height, workArea.y + workArea.height) -
+      Math.max(rawBounds.y, workArea.y);
+    return overlapW >= 120 && overlapH >= 80;
+  });
+  return visibleOnSomeDisplay
+    ? { width, height, x: Math.round(rawBounds.x), y: Math.round(rawBounds.y) }
+    : { width, height };
+}
+
+function attachWindowSecurityGuards(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternalUrl(url)) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!isInternalAppUrl(url)) {
+      event.preventDefault();
+      if (isSafeExternalUrl(url)) {
+        shell.openExternal(url);
+      }
+    }
+  });
+
+  win.webContents.on("will-attach-webview", (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    delete webPreferences.preloadURL;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    if (!isAllowedWebviewUrl(params.src)) {
+      event.preventDefault();
+    }
+  });
+}
+
 function createMainWindow() {
   const cfg = loadConfig();
-  const bounds = cfg.windowBounds || { width: 1360, height: 880 };
+  const bounds = getSanitizedWindowBounds(cfg.windowBounds);
 
   mainWindow = new BrowserWindow({
-    width: bounds.width || 1360,
-    height: bounds.height || 880,
-    x: typeof bounds.x === "number" ? bounds.x : undefined,
-    y: typeof bounds.y === "number" ? bounds.y : undefined,
+    width: bounds.width,
+    height: bounds.height,
+    x: bounds.x,
+    y: bounds.y,
     minWidth: 960,
     minHeight: 640,
     show: false,
     backgroundColor: "#0d0f12",
-    title: "GZW Companion",
+    title: "Lamang Companion",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -212,6 +455,8 @@ function createMainWindow() {
       webviewTag: true,
     },
   });
+
+  attachWindowSecurityGuards(mainWindow);
 
   mainWindow.once("ready-to-show", () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -311,16 +556,26 @@ function getSpotlightDisplayAndBounds() {
 }
 
 function closeOrHideSpotlight() {
-  if (!spotlightWindow || spotlightWindow.isDestroyed()) return;
-  if (IS_WAYLAND) {
-    spotlightWindow.close();
+  if (!spotlightWindow || spotlightWindow.isDestroyed()) {
     spotlightWindow = null;
+    return;
+  }
+  const win = spotlightWindow;
+  if (IS_WAYLAND) {
+    spotlightWindow = null;
+    win.close();
   } else {
-    spotlightWindow.hide();
+    win.hide();
   }
 }
 
 function createSpotlightWindow(showImmediately = false) {
+  if (spotlightWindow && !spotlightWindow.isDestroyed()) {
+    const oldWin = spotlightWindow;
+    spotlightWindow = null;
+    oldWin.destroy();
+  }
+
   const { bounds, omitPositionOnWayland } = getSpotlightDisplayAndBounds();
   const winOpts = {
     width: bounds.width,
@@ -333,6 +588,7 @@ function createSpotlightWindow(showImmediately = false) {
     skipTaskbar: true,
     hasShadow: true,
     backgroundColor: "#00000000",
+    title: "Lamang Spotlight",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -344,42 +600,48 @@ function createSpotlightWindow(showImmediately = false) {
     winOpts.y = bounds.y;
   }
 
-  spotlightWindow = new BrowserWindow(winOpts);
-  spotlightWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  spotlightWindow.setAlwaysOnTop(true, "screen-saver");
-  spotlightWindow.loadURL(getAppUrl("spotlight"));
+  const win = new BrowserWindow(winOpts);
+  spotlightWindow = win;
+  attachWindowSecurityGuards(win);
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.loadURL(getAppUrl("spotlight"));
 
   if (showImmediately) {
-    spotlightWindow.once("ready-to-show", () => {
-      if (!spotlightWindow || spotlightWindow.isDestroyed()) return;
+    win.once("ready-to-show", () => {
+      if (win.isDestroyed() || spotlightWindow !== win) return;
       const latest = getSpotlightDisplayAndBounds();
       if (!latest.omitPositionOnWayland) {
-        spotlightWindow.setBounds(latest.bounds);
+        win.setBounds(latest.bounds);
       }
-      spotlightWindow.show();
+      win.show();
       if (!latest.omitPositionOnWayland) {
-        spotlightWindow.setPosition(latest.bounds.x, latest.bounds.y);
+        win.setPosition(latest.bounds.x, latest.bounds.y);
       }
-      spotlightWindow.focus();
-      spotlightWindow.webContents.send("spotlight:focus");
+      win.focus();
+      win.webContents.send("spotlight:focus");
     });
   }
 
-  spotlightWindow.on("blur", () => {
-    if (spotlightWindow && !spotlightWindow.isDestroyed() && spotlightWindow.isVisible()) {
+  win.on("blur", () => {
+    if (!win.isDestroyed() && win.isVisible() && spotlightWindow === win) {
       closeOrHideSpotlight();
     }
   });
 
-  spotlightWindow.on("closed", () => {
-    spotlightWindow = null;
+  win.on("closed", () => {
+    if (spotlightWindow === win) {
+      spotlightWindow = null;
+    }
   });
 }
 
 function toggleSpotlight() {
-  if (spotlightWindow && !spotlightWindow.isDestroyed() && spotlightWindow.isVisible()) {
-    closeOrHideSpotlight();
-    return;
+  if (spotlightWindow && !spotlightWindow.isDestroyed()) {
+    if (IS_WAYLAND || spotlightWindow.isVisible()) {
+      closeOrHideSpotlight();
+      return;
+    }
   }
 
   if (IS_WAYLAND || !spotlightWindow || spotlightWindow.isDestroyed()) {
@@ -619,21 +881,24 @@ if (!gotLock) {
     protocol.handle("wiki-asset", async (request) => {
       try {
         const url = new URL(request.url);
+        const relPath = url.searchParams.get("rel");
         const absPath = url.searchParams.get("p");
-        if (!absPath) {
+        if (!relPath && !absPath) {
           return new Response("Not found", { status: 404 });
         }
-        try {
-          await fs.promises.access(absPath);
-        } catch {
-          return new Response("Not found", { status: 404 });
+        const safePath = relPath
+          ? await resolveSafeWikiRelativeFile(relPath)
+          : await resolveSafeWikiFile(absPath);
+        if (!safePath) {
+          return new Response("Forbidden", { status: 403 });
         }
-        return net.fetch(pathToFileURL(absPath).href);
+        return net.fetch(pathToFileURL(safePath).href);
       } catch {
         return new Response("Bad request", { status: 400 });
       }
     });
 
+    migrateLegacyUserData();
     const cfg = loadConfig();
     if (cfg.wikiPath) {
       scanWikiDirectoryAsync(cfg.wikiPath).catch(() => {});
@@ -662,15 +927,26 @@ if (!gotLock) {
         isPrimary: d.id === primaryId,
       }));
     });
+    let onUpdateChannelChanged = null;
     ipcMain.handle("config:set", (_e, partial) => {
-      const updated = saveConfig(partial);
+      const safePartial =
+        partial && typeof partial === "object" && !Array.isArray(partial)
+          ? partial
+          : {};
+      const updated = saveConfig(safePartial);
       if (
-        typeof partial.spotlightShortcut === "string" ||
-        (partial.shortcuts && typeof partial.shortcuts.spotlightGlobal === "string")
+        typeof safePartial.spotlightShortcut === "string" ||
+        (safePartial.shortcuts && typeof safePartial.shortcuts.spotlightGlobal === "string")
       ) {
         spotlightRegistered = registerSpotlightShortcut(
           updated.shortcuts.spotlightGlobal,
         );
+      }
+      if (
+        safePartial.updateChannel === "stable" ||
+        safePartial.updateChannel === "prerelease"
+      ) {
+        onUpdateChannelChanged?.(updated.updateChannel);
       }
       const payload = { ...updated, spotlightRegistered };
       broadcastState("config:updated", payload);
@@ -678,15 +954,17 @@ if (!gotLock) {
     });
 
     ipcMain.handle("dialog:pickWikiDir", async () => {
-      const res = await dialog.showOpenDialog(mainWindow, {
-        title: "Choisir le dossier racine de ton Wiki GZW",
+      const parentWin =
+        mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      const res = await dialog.showOpenDialog(parentWin, {
+        title: "Choisir le dossier racine de ton Wiki Lamang",
         properties: ["openDirectory"],
       });
       if (res.canceled || !res.filePaths.length) return null;
       const chosen = res.filePaths[0];
       wikiScanCache = { rootDir: "", entries: null };
       const updated = saveConfig({ wikiPath: chosen });
-      broadcastState("config:updated", updated);
+      broadcastState("config:updated", { ...updated, spotlightRegistered });
       return chosen;
     });
 
@@ -696,9 +974,13 @@ if (!gotLock) {
 
     ipcMain.handle("wiki:read", async (_e, filePath) => {
       try {
-        const raw = await fs.promises.readFile(filePath, "utf-8");
+        const safePath = await resolveSafeWikiFile(filePath, SUPPORTED_EXTS);
+        if (!safePath) {
+          return { content: "Erreur de lecture : fichier non autorisé ou introuvable.", rawLinks: [] };
+        }
+        const raw = await fs.promises.readFile(safePath, "utf-8");
         const rawLinks = extractRawLinks(raw);
-        const content = resolveRelativeImagesToProtocol(raw, filePath);
+        const content = resolveRelativeImagesToProtocol(raw, safePath);
         return { content, rawLinks };
       } catch (err) {
         return { content: `Erreur de lecture : ${String(err)}`, rawLinks: [] };
@@ -718,8 +1000,9 @@ if (!gotLock) {
 
     ipcMain.handle("todos:save", async (_e, wikiPath, items) => {
       const p = getDataFilePath(wikiPath, TODO_FILENAME);
-      await fs.promises.writeFile(p, JSON.stringify(items, null, 2), "utf-8");
-      broadcastState("todos:updated", items);
+      const safeItems = Array.isArray(items) ? items : [];
+      await writeFileAtomicQueued(p, JSON.stringify(safeItems, null, 2));
+      broadcastState("todos:updated", safeItems);
       return true;
     });
 
@@ -735,8 +1018,10 @@ if (!gotLock) {
 
     ipcMain.handle("hideout:save", async (_e, wikiPath, state) => {
       const p = getDataFilePath(wikiPath, HIDEOUT_FILENAME);
-      await fs.promises.writeFile(p, JSON.stringify(state, null, 2), "utf-8");
-      broadcastState("hideout:updated", state);
+      const safeState =
+        state && typeof state === "object" && !Array.isArray(state) ? state : {};
+      await writeFileAtomicQueued(p, JSON.stringify(safeState, null, 2));
+      broadcastState("hideout:updated", safeState);
       return true;
     });
 
@@ -755,8 +1040,29 @@ if (!gotLock) {
 
     ipcMain.handle("productionQuests:save", async (_e, wikiPath, state) => {
       const p = getDataFilePath(wikiPath, PRODUCTION_QUESTS_FILENAME);
-      await fs.promises.writeFile(p, JSON.stringify(state, null, 2), "utf-8");
-      broadcastState("productionQuests:updated", state);
+      const safeState =
+        state && typeof state === "object" && !Array.isArray(state) ? state : {};
+      await writeFileAtomicQueued(p, JSON.stringify(safeState, null, 2));
+      broadcastState("productionQuests:updated", safeState);
+      return true;
+    });
+
+    ipcMain.handle("weaponBuilds:load", async (_e, wikiPath) => {
+      const p = getDataFilePath(wikiPath, WEAPON_BUILDS_FILENAME);
+      try {
+        const raw = await fs.promises.readFile(p, "utf-8");
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    });
+
+    ipcMain.handle("weaponBuilds:save", async (_e, wikiPath, builds) => {
+      const p = getDataFilePath(wikiPath, WEAPON_BUILDS_FILENAME);
+      const safeBuilds = Array.isArray(builds) ? builds : [];
+      await writeFileAtomicQueued(p, JSON.stringify(safeBuilds, null, 2));
+      broadcastState("weaponBuilds:updated", safeBuilds);
       return true;
     });
 
@@ -782,16 +1088,24 @@ if (!gotLock) {
     });
 
     ipcMain.handle("external:open", (_e, url) => {
-      shell.openExternal(url);
+      if (isSafeExternalUrl(url)) {
+        shell.openExternal(url);
+      }
     });
 
     // --- Système de mise à jour GitHub (electron-updater + fallback API) ---
     const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
     const canUseNativeUpdater = Boolean(app.isPackaged && autoUpdater && !isPortable);
+    let isSilentUpdateCheck = false;
+    const getConfiguredUpdateChannel = () =>
+      loadConfig().updateChannel === "prerelease" ? "prerelease" : "stable";
+
     let updateState = {
       status: "idle",
       currentVersion: app.getVersion(),
       latestVersion: undefined,
+      channel: getConfiguredUpdateChannel(),
+      isPrerelease: false,
       progress: 0,
       message: "",
       releaseUrl: GITHUB_RELEASES_URL,
@@ -806,20 +1120,81 @@ if (!gotLock) {
       return updateState;
     };
 
+    const parseSemver = (raw) => {
+      const cleaned = String(raw || "0").trim().replace(/^v/i, "").split("+")[0];
+      const dashIdx = cleaned.indexOf("-");
+      const coreStr = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+      const preStr = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : "";
+      const core = coreStr.split(".").map((n) => parseInt(n, 10) || 0);
+      while (core.length < 3) core.push(0);
+      const pre = preStr ? preStr.split(".").filter(Boolean) : [];
+      return { core, pre };
+    };
+
     const compareVersions = (a, b) => {
-      const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-      const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
-      const len = Math.max(pa.length, pb.length, 3);
-      for (let i = 0; i < len; i++) {
-        const diff = (pa[i] || 0) - (pb[i] || 0);
+      const va = parseSemver(a);
+      const vb = parseSemver(b);
+      const coreLen = Math.max(va.core.length, vb.core.length);
+      for (let i = 0; i < coreLen; i++) {
+        const diff = (va.core[i] || 0) - (vb.core[i] || 0);
         if (diff !== 0) return diff;
       }
+      if (va.pre.length === 0 && vb.pre.length === 0) return 0;
+      if (va.pre.length === 0) return 1;
+      if (vb.pre.length === 0) return -1;
+      const preLen = Math.max(va.pre.length, vb.pre.length);
+      for (let i = 0; i < preLen; i++) {
+        const pa = va.pre[i];
+        const pb = vb.pre[i];
+        if (pa === undefined) return -1;
+        if (pb === undefined) return 1;
+        const aNum = /^\d+$/.test(pa);
+        const bNum = /^\d+$/.test(pb);
+        if (aNum && bNum) {
+          const diff = parseInt(pa, 10) - parseInt(pb, 10);
+          if (diff !== 0) return diff;
+        } else if (aNum !== bNum) {
+          return aNum ? -1 : 1;
+        } else if (pa !== pb) {
+          return pa < pb ? -1 : 1;
+        }
+      }
       return 0;
+    };
+
+    const isCurrentPrerelease = /-/.test(app.getVersion());
+
+    const applyUpdaterChannel = (channel) => {
+      const normalized = channel === "prerelease" ? "prerelease" : "stable";
+      if (canUseNativeUpdater) {
+        autoUpdater.channel = "latest";
+        autoUpdater.allowPrerelease = normalized === "prerelease";
+        // Autorise le retour vers la dernière release stable lorsqu'on quitte une pré-release
+        autoUpdater.allowDowngrade =
+          normalized === "stable" && isCurrentPrerelease;
+      }
+      return normalized;
+    };
+
+    onUpdateChannelChanged = (channel) => {
+      const normalized = applyUpdaterChannel(channel);
+      setUpdateState({
+        status: "idle",
+        channel: normalized,
+        latestVersion: undefined,
+        isPrerelease: false,
+        progress: 0,
+        message:
+          normalized === "prerelease"
+            ? "Canal Pré-release (bêta) activé."
+            : "Canal Release (stable) activé.",
+      });
     };
 
     if (canUseNativeUpdater) {
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = true;
+      applyUpdaterChannel(getConfiguredUpdateChannel());
       try {
         autoUpdater.setFeedURL({
           provider: "github",
@@ -831,24 +1206,48 @@ if (!gotLock) {
       }
 
       autoUpdater.on("checking-for-update", () => {
-        setUpdateState({ status: "checking", message: "Vérification sur GitHub...", progress: 0 });
+        if (isSilentUpdateCheck) return;
+        const ch = getConfiguredUpdateChannel();
+        setUpdateState({
+          status: "checking",
+          channel: ch,
+          message:
+            ch === "prerelease"
+              ? "Vérification des pré-releases sur GitHub..."
+              : "Vérification des releases sur GitHub...",
+          progress: 0,
+        });
       });
       autoUpdater.on("update-available", (info) => {
+        const ver = info?.version || "";
+        const isPre = /-/.test(ver);
+        const isDowngrade = Boolean(ver) && compareVersions(ver, app.getVersion()) < 0;
         setUpdateState({
           status: "available",
-          latestVersion: info?.version || "",
-          releaseUrl: info?.version
-            ? `${GITHUB_RELEASES_URL}/tag/v${info.version}`
+          channel: getConfiguredUpdateChannel(),
+          latestVersion: ver,
+          isPrerelease: isPre,
+          releaseUrl: ver
+            ? `${GITHUB_RELEASES_URL}/tag/v${ver}`
             : GITHUB_RELEASES_URL,
-          message: `Nouvelle version v${info?.version || ""} disponible`,
+          message: isDowngrade
+            ? `Version stable v${ver} disponible (retour en canal Release)`
+            : `Nouvelle ${isPre ? "pré-release" : "version"} v${ver} disponible`,
           progress: 0,
         });
       });
       autoUpdater.on("update-not-available", (info) => {
+        if (isSilentUpdateCheck) return;
+        const ch = getConfiguredUpdateChannel();
         setUpdateState({
           status: "not-available",
+          channel: ch,
           latestVersion: info?.version || app.getVersion(),
-          message: "Ton application est à jour.",
+          isPrerelease: false,
+          message:
+            ch === "prerelease"
+              ? "Ton application est à jour (canal Pré-release)."
+              : "Ton application est à jour (canal Release).",
           progress: 0,
         });
       });
@@ -868,6 +1267,7 @@ if (!gotLock) {
         });
       });
       autoUpdater.on("error", (err) => {
+        if (isSilentUpdateCheck) return;
         setUpdateState({
           status: "error",
           message: err?.message ? String(err.message) : "Erreur lors de la vérification.",
@@ -876,20 +1276,31 @@ if (!gotLock) {
     }
 
     const checkViaGithubApi = async (silent = false) => {
+      const channel = getConfiguredUpdateChannel();
       if (!silent) {
-        setUpdateState({ status: "checking", message: "Vérification sur GitHub...", progress: 0 });
+        setUpdateState({
+          status: "checking",
+          channel,
+          message:
+            channel === "prerelease"
+              ? "Vérification des pré-releases sur GitHub..."
+              : "Vérification des releases sur GitHub...",
+          progress: 0,
+        });
       }
       try {
-        const res = await net.fetch(GITHUB_API_LATEST, {
+        const apiUrl = channel === "prerelease" ? GITHUB_API_RELEASES : GITHUB_API_LATEST;
+        const res = await net.fetch(apiUrl, {
           headers: {
             Accept: "application/vnd.github+json",
-            "User-Agent": "GZW-Companion-Updater",
+            "User-Agent": "Lamang-Companion-Updater",
           },
         });
         if (res.status === 404) {
           if (!silent) {
             setUpdateState({
               status: "not-available",
+              channel,
               message: "Aucune release publiée sur GitHub pour l'instant.",
             });
           }
@@ -898,24 +1309,68 @@ if (!gotLock) {
         if (!res.ok) {
           throw new Error(`GitHub HTTP ${res.status}`);
         }
-        const data = await res.json();
-        const latest = String(data.tag_name || "").replace(/^v/i, "");
-        const releaseUrl = data.html_url || GITHUB_RELEASES_URL;
-        if (latest && compareVersions(latest, app.getVersion()) > 0) {
+
+        let targetRelease = null;
+        if (channel === "prerelease") {
+          const list = await res.json();
+          const candidates = Array.isArray(list)
+            ? list.filter((r) => r && !r.draft && typeof r.tag_name === "string")
+            : [];
+          for (const rel of candidates) {
+            if (
+              !targetRelease ||
+              compareVersions(rel.tag_name, targetRelease.tag_name) > 0
+            ) {
+              targetRelease = rel;
+            }
+          }
+        } else {
+          targetRelease = await res.json();
+        }
+
+        if (!targetRelease || !targetRelease.tag_name) {
+          if (!silent) {
+            return setUpdateState({
+              status: "not-available",
+              channel,
+              message: "Aucune version publiée sur ce canal pour l'instant.",
+            });
+          }
+          return updateState;
+        }
+
+        const latest = String(targetRelease.tag_name || "").replace(/^v/i, "");
+        const isPre = Boolean(targetRelease.prerelease) || /-/.test(latest);
+        const releaseUrl = isSafeExternalUrl(targetRelease.html_url)
+          ? targetRelease.html_url
+          : GITHUB_RELEASES_URL;
+        const cmp = latest ? compareVersions(latest, app.getVersion()) : 0;
+        const isSwitchingBackToStable =
+          channel === "stable" && isCurrentPrerelease && !isPre && cmp < 0;
+        if (latest && (cmp > 0 || isSwitchingBackToStable)) {
           return setUpdateState({
             status: "available",
+            channel,
             latestVersion: latest,
+            isPrerelease: isPre,
             releaseUrl,
             canAutoInstall: false,
-            message: `Nouvelle version v${latest} disponible sur GitHub.`,
+            message: isSwitchingBackToStable
+              ? `Version stable v${latest} disponible sur GitHub (retour en canal Release).`
+              : `Nouvelle ${isPre ? "pré-release" : "version"} v${latest} disponible sur GitHub.`,
           });
         }
         if (!silent) {
           return setUpdateState({
             status: "not-available",
+            channel,
             latestVersion: latest || app.getVersion(),
+            isPrerelease: isPre,
             releaseUrl,
-            message: "Ton application est à jour.",
+            message:
+              channel === "prerelease"
+                ? "Ton application est à jour (canal Pré-release)."
+                : "Ton application est à jour (canal Release).",
           });
         }
         return updateState;
@@ -923,6 +1378,7 @@ if (!gotLock) {
         if (!silent) {
           return setUpdateState({
             status: "error",
+            channel,
             message: `Impossible de contacter GitHub : ${err?.message || String(err)}`,
           });
         }
@@ -931,10 +1387,19 @@ if (!gotLock) {
     };
 
     const runUpdateCheck = async (silent = false) => {
+      const channel = applyUpdaterChannel(getConfiguredUpdateChannel());
       if (canUseNativeUpdater) {
+        isSilentUpdateCheck = silent;
         try {
           if (!silent) {
-            setUpdateState({ status: "checking", message: "Vérification sur GitHub..." });
+            setUpdateState({
+              status: "checking",
+              channel,
+              message:
+                channel === "prerelease"
+                  ? "Vérification des pré-releases sur GitHub..."
+                  : "Vérification des releases sur GitHub...",
+            });
           }
           await autoUpdater.checkForUpdates();
           return updateState;
@@ -942,10 +1407,13 @@ if (!gotLock) {
           if (!silent) {
             setUpdateState({
               status: "error",
+              channel,
               message: err?.message ? String(err.message) : "Erreur lors de la vérification.",
             });
           }
           return updateState;
+        } finally {
+          isSilentUpdateCheck = false;
         }
       }
       return checkViaGithubApi(silent);
@@ -964,6 +1432,7 @@ if (!gotLock) {
 
     ipcMain.handle("update:download", async () => {
       if (canUseNativeUpdater) {
+        isSilentUpdateCheck = false;
         try {
           setUpdateState({ status: "downloading", progress: 0, message: "Téléchargement en cours..." });
           await autoUpdater.downloadUpdate();
@@ -975,7 +1444,10 @@ if (!gotLock) {
           });
         }
       }
-      shell.openExternal(updateState.releaseUrl || GITHUB_RELEASES_URL);
+      const targetUrl = isSafeExternalUrl(updateState.releaseUrl)
+        ? updateState.releaseUrl
+        : GITHUB_RELEASES_URL;
+      shell.openExternal(targetUrl);
       return updateState;
     });
 
@@ -987,6 +1459,12 @@ if (!gotLock) {
       return false;
     });
 
+  });
+
+  app.on("activate", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      createMainWindow();
+    }
   });
 
   app.on("will-quit", () => {

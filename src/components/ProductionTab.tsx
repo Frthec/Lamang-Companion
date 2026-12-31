@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlaskConical,
   Clock,
@@ -79,6 +79,11 @@ export const ProductionTab = memo(function ProductionTab({
   const [imgFailed, setImgFailed] = useState(false);
   const [mapModalRecipe, setMapModalRecipe] = useState<ProductionRecipe | null>(null);
   const [completedByChar, setCompletedByChar] = useState<Record<string, string[]>>({});
+  const completedByCharRef = useRef<Record<string, string[]>>({});
+
+  useEffect(() => {
+    completedByCharRef.current = completedByChar;
+  }, [completedByChar]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +91,7 @@ export const ProductionTab = memo(function ProductionTab({
       .loadProductionQuests(wikiPath)
       .then((data) => {
         if (!cancelled && data && typeof data === "object") {
+          completedByCharRef.current = data;
           setCompletedByChar(data);
         }
       })
@@ -93,6 +99,7 @@ export const ProductionTab = memo(function ProductionTab({
 
     const off = window.gzw.onProductionQuestsUpdated((data) => {
       if (data && typeof data === "object") {
+        completedByCharRef.current = data;
         setCompletedByChar(data);
       }
     });
@@ -109,14 +116,14 @@ export const ProductionTab = memo(function ProductionTab({
 
   const toggleQuestCompleted = useCallback(
     (questId: string) => {
-      setCompletedByChar((prev) => {
-        const cur = new Set(prev[activeChar.id] || []);
-        if (cur.has(questId)) cur.delete(questId);
-        else cur.add(questId);
-        const next = { ...prev, [activeChar.id]: Array.from(cur) };
-        window.gzw.saveProductionQuests(wikiPath, next).catch(() => {});
-        return next;
-      });
+      const prev = completedByCharRef.current;
+      const cur = new Set(prev[activeChar.id] || []);
+      if (cur.has(questId)) cur.delete(questId);
+      else cur.add(questId);
+      const next = { ...prev, [activeChar.id]: Array.from(cur) };
+      completedByCharRef.current = next;
+      setCompletedByChar(next);
+      window.gzw.saveProductionQuests(wikiPath, next).catch(() => {});
     },
     [activeChar.id, wikiPath],
   );

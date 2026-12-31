@@ -1,4 +1,4 @@
-name: Release GZW Companion (Linux & Windows)
+name: Release Lamang Companion (Linux & Windows)
 
 on:
   push:
@@ -28,10 +28,10 @@ jobs:
         run: |
           if [ -f "package.json" ]; then
             echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "gzw-companion/package.json" ]; then
-            echo "dir=gzw-companion" >> "$GITHUB_OUTPUT"
+          elif [ -f "lamang-companion/package.json" ]; then
+            echo "dir=lamang-companion" >> "$GITHUB_OUTPUT"
           else
-            echo "Impossible de trouver package.json à la racine ou dans gzw-companion/"
+            echo "Impossible de trouver package.json à la racine ou dans lamang-companion/"
             exit 1
           fi
 
@@ -54,12 +54,49 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --linux AppImage --publish always
+        run: |
+          RELEASE_TYPE="release"
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            RELEASE_TYPE="prerelease"
+          fi
+          npx electron-builder --linux AppImage --publish always -c.publish.releaseType="$RELEASE_TYPE"
+
+      - name: Ensure Linux assets uploaded to GitHub Release
+        if: matrix.os == 'ubuntu-latest' && startsWith(github.ref, 'refs/tags/v')
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(release/*.AppImage release/*.yml release/*.blockmap)
+          if [ ${#files[@]} -gt 0 ]; then
+            gh release upload "${GITHUB_REF_NAME}" "${files[@]}" --clobber
+          fi
 
       - name: Build & Publish Windows (NSIS + Portable)
         if: matrix.os == 'windows-latest'
         working-directory: ${{ steps.appdir.outputs.dir }}
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --win nsis portable --publish always
+        run: |
+          RELEASE_TYPE="release"
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            RELEASE_TYPE="prerelease"
+          fi
+          npx electron-builder --win nsis portable --publish always -c.publish.releaseType="$RELEASE_TYPE"
+
+      - name: Ensure Windows assets uploaded to GitHub Release
+        if: matrix.os == 'windows-latest' && startsWith(github.ref, 'refs/tags/v')
+        working-directory: ${{ steps.appdir.outputs.dir }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(release/*.exe release/*.yml release/*.blockmap)
+          if [ ${#files[@]} -gt 0 ]; then
+            gh release upload "${GITHUB_REF_NAME}" "${files[@]}" --clobber
+          fi
