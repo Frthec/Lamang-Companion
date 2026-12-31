@@ -30,6 +30,7 @@ import {
   FIREARM_BY_CID,
   WEAPON_CATEGORY_LABELS,
   getCaliberLabel,
+  getItemName,
   type WeaponBuild,
 } from "../data/weaponBuilderEngine";
 import { evaluateMathExpression } from "../utils/markdown";
@@ -347,14 +348,14 @@ export function SpotlightApp() {
     // 4b. Builds sauvegardés (Armurerie)
     for (const b of weaponBuilds) {
       const fw = FIREARM_BY_CID.get(b.firearmCid);
-      const hay = normalizeSearch(`${b.name} ${fw?.name || ""} ${b.notes || ""}`);
+      const hay = normalizeSearch(`${b.name} ${fw ? getItemName(fw) : ""} ${fw?.name || ""} ${b.notes || ""}`);
       if (!hay.includes(normQ)) continue;
       items.push({
         id: `wb-${b.id}`,
         kind: "armory",
         title: b.name,
         subtitle: fw
-          ? `Build sauvegardé • ${fw.name} (${getCaliberLabel(fw.cal)})`
+          ? `Build sauvegardé • ${getItemName(fw)} (${getCaliberLabel(fw.cal)})`
           : "Build d'arme sauvegardé",
         badge: "Build",
         action: () =>
@@ -370,14 +371,14 @@ export function SpotlightApp() {
     for (const fw of FIREARMS) {
       if (fwHits >= 4) break;
       const hay = normalizeSearch(
-        `${fw.name} ${fw.mfr} ${getCaliberLabel(fw.cal)} ${WEAPON_CATEGORY_LABELS[fw.cat]}`,
+        `${getItemName(fw)} ${fw.name} ${fw.mfr} ${getCaliberLabel(fw.cal)} ${WEAPON_CATEGORY_LABELS[fw.cat]}`,
       );
       if (!hay.includes(normQ)) continue;
       fwHits++;
       items.push({
         id: `armory-fw-${fw.id}`,
         kind: "armory",
-        title: `Configurer ${fw.name}`,
+        title: `Configurer ${getItemName(fw)}`,
         subtitle: `${WEAPON_CATEGORY_LABELS[fw.cat]} • ${getCaliberLabel(fw.cal)} • ${fw.rpm} RPM`,
         badge: "Armurerie",
         action: () =>

@@ -48,6 +48,7 @@ import {
   getCaliberLabel,
   getCompatibleAmmo,
   getFireModeLabel,
+  getItemName,
   getSlotLabel,
   getSlotSortOrder,
   isPartDisabledBySockets,
@@ -309,7 +310,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
       const starter = buildStarterConfiguration(selectedFirearmCid);
       setActiveBuildId(null);
       setFirearmCid(selectedFirearmCid);
-      setBuildName(`${fw.name} — Build`);
+      setBuildName(`${getItemName(fw)} — Build`);
       setRootChildren(starter.rootChildren);
       setAmmoCid(starter.ammoCid);
       setBuildNotes("");
@@ -360,12 +361,12 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
         if (node) {
           const part = PART_BY_CID.get(node.partCid);
           if (part?.slots) {
-            walk(part.name, part.slots, node.children, path);
+            walk(getItemName(part), part.slots, node.children, path);
           }
         }
       }
     };
-    walk(firearm.name, firearm.slots, rootChildren, []);
+    walk(getItemName(firearm), firearm.slots, rootChildren, []);
     return map;
   }, [firearm, rootChildren]);
 
@@ -426,10 +427,10 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
       if (weaponCat !== "ALL" && f.cat !== weaponCat) return false;
       if (!q) return true;
       const hay = normalizeSearch(
-        `${f.name} ${f.mfr} ${getCaliberLabel(f.cal)} ${f.cal} ${WEAPON_CATEGORY_LABELS[f.cat]}`,
+        `${getItemName(f)} ${f.name} ${f.mfr} ${getCaliberLabel(f.cal)} ${f.cal} ${WEAPON_CATEGORY_LABELS[f.cat]}`,
       );
       return hay.includes(q);
-    }).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    }).sort((a, b) => getItemName(a).localeCompare(getItemName(b), "fr"));
   }, [weaponQuery, weaponCat]);
 
   // Sidebar saved builds with computed summary stats
@@ -444,7 +445,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
         if (!st) return false;
         if (!q) return true;
         const hay = normalizeSearch(
-          `${build.name} ${st.firearm.name} ${getCaliberLabel(st.firearm.cal)} ${build.notes || ""}`,
+          `${build.name} ${getItemName(st.firearm)} ${st.firearm.name} ${getCaliberLabel(st.firearm.cal)} ${build.notes || ""}`,
         );
         return hay.includes(q);
       })
@@ -481,7 +482,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
         if (onlyBuyable && vendor.isLootOnly) return false;
         if (!q) return true;
         const hay = normalizeSearch(
-          `${part.name} ${part.sn || ""} ${part.mfr} ${vendor.label} ${PART_CATEGORY_LABELS[part.cat] || ""}`,
+          `${getItemName(part)} ${part.name} ${part.sn || ""} ${part.mfr} ${vendor.label} ${PART_CATEGORY_LABELS[part.cat] || ""}`,
         );
         return hay.includes(q);
       });
@@ -499,14 +500,14 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
           return aVal - bVal || a.part.p - b.part.p;
         }
         case "price_asc":
-          return a.part.p - b.part.p || a.part.name.localeCompare(b.part.name);
+          return a.part.p - b.part.p || getItemName(a.part).localeCompare(getItemName(b.part), "fr");
         case "weight_asc":
-          return a.part.w - b.part.w || a.part.name.localeCompare(b.part.name);
+          return a.part.w - b.part.w || getItemName(a.part).localeCompare(getItemName(b.part), "fr");
         default:
           return (
             a.vendor.minRank - b.vendor.minRank ||
             a.part.tier - b.part.tier ||
-            a.part.name.localeCompare(b.part.name, "fr")
+            getItemName(a.part).localeCompare(getItemName(b.part), "fr")
           );
       }
     });
@@ -528,7 +529,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
     const starter = buildStarterConfiguration(fw.cid);
     setActiveBuildId(null);
     setFirearmCid(fw.cid);
-    setBuildName(`${fw.name} — Build`);
+    setBuildName(`${getItemName(fw)} — Build`);
     setRootChildren(starter.rootChildren);
     setAmmoCid(starter.ammoCid);
     setBuildNotes("");
@@ -575,7 +576,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
     setHasUnsavedChanges(true);
     setSelectedSlotPathKey(null);
     setHoveredPartCid(null);
-    notify(`Configuration de base appliquée pour ${firearm.name}`);
+    notify(`Configuration de base appliquée pour ${getItemName(firearm)}`);
   }, [firearmCid, firearm.name, notify]);
 
   const handleStripAll = useCallback(() => {
@@ -583,12 +584,12 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
     setHasUnsavedChanges(true);
     setSelectedSlotPathKey(null);
     setHoveredPartCid(null);
-    notify(`${firearm.name} démontée (carcasse nue)`);
+    notify(`${getItemName(firearm)} démontée (carcasse nue)`);
   }, [firearm.name, notify]);
 
   const handleSaveBuild = useCallback(
     async (asNew = false) => {
-      const trimmedName = buildName.trim() || `${firearm.name} — Build`;
+      const trimmedName = buildName.trim() || `${getItemName(firearm)} — Build`;
       const now = Date.now();
       let nextBuilds: WeaponBuild[];
       let savedId: string;
@@ -755,17 +756,17 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
 
   const handleSendBuildToTodo = useCallback(() => {
     const itemsMap = new Map<string, { item: string; enName?: string; qty: number }>();
-    const add = (name: string) => {
-      const prev = itemsMap.get(name);
+    const add = (frName: string, enName: string) => {
+      const prev = itemsMap.get(frName);
       if (prev) prev.qty += 1;
-      else itemsMap.set(name, { item: name, enName: name, qty: 1 });
+      else itemsMap.set(frName, { item: frName, enName, qty: 1 });
     };
-    add(firearm.name);
+    add(getItemName(firearm), firearm.name);
     for (const mp of stats.mountedParts) {
-      if (!mp.welded) add(mp.part.name);
+      if (!mp.welded) add(getItemName(mp.part), mp.part.name);
     }
     onPushPartsToTodo(
-      `Build : ${buildName.trim() || firearm.name}`,
+      `Build : ${buildName.trim() || getItemName(firearm)}`,
       Array.from(itemsMap.values()),
     );
   }, [firearm.name, stats.mountedParts, buildName, onPushPartsToTodo]);
@@ -888,7 +889,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
 
               {part ? (
                 <div className="wb-slot-part-line">
-                  <span className="wb-slot-part-name">{part.name}</span>
+                  <span className="wb-slot-part-name">{getItemName(part)}</span>
                   <div className="wb-slot-part-meta">
                     {vendorTag && (
                       <span
@@ -1053,7 +1054,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                       )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="wb-weapon-card-top">
-                          <span className="wb-weapon-card-name">{fw.name}</span>
+                          <span className="wb-weapon-card-name">{getItemName(fw)}</span>
                           <span className="wb-weapon-card-price">
                             {formatUsdPrice(fw.p)}
                           </span>
@@ -1114,7 +1115,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                       <div style={{ minWidth: 0 }}>
                         <div className="wb-saved-card-name">{build.name}</div>
                         <div className="wb-saved-card-sub">
-                          {bStats.firearm.name} • {getCaliberLabel(bStats.firearm.cal)}
+                          {getItemName(bStats.firearm)} • {getCaliberLabel(bStats.firearm.cal)}
                         </div>
                       </div>
                       {!bStats.isOperational && (
@@ -1286,7 +1287,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
 
           <div className="wb-hero-info">
             <div className="wb-hero-title-row">
-              <h2 className="wb-hero-title">{firearm.name}</h2>
+              <h2 className="wb-hero-title">{getItemName(firearm)}</h2>
               <span className="tag tag-amber">
                 {WEAPON_CATEGORY_LABELS[firearm.cat]}
               </span>
@@ -1343,7 +1344,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                 <option value="">— Aucune munition sélectionnée —</option>
                 {compatibleAmmos.map((a) => (
                   <option key={a.id} value={a.cid}>
-                    {a.name} — {a.vel} m/s • Arrêté par {formatArmorClass(a.armor)} • {formatUsdPrice(a.p)}/balle
+                    {getItemName(a)} — {a.vel} m/s • Arrêté par {formatArmorClass(a.armor)} • {formatUsdPrice(a.p)}/balle
                   </option>
                 ))}
               </select>
@@ -1488,7 +1489,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                         onClick={() => {
                           if (blocked) {
                             notify(
-                              `« ${part.name} » est bloqué par une autre pièce montée.`,
+                              `« ${getItemName(part)} » est bloqué par une autre pièce montée.`,
                             );
                             return;
                           }
@@ -1513,7 +1514,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                             )}
                             <div style={{ minWidth: 0 }}>
                               <div className="wb-candidate-name">
-                                {part.name}
+                                {getItemName(part)}
                                 {isEquipped && (
                                   <span className="wb-mini-badge wb-badge-ok" style={{ marginLeft: 6 }}>
                                     Monté
@@ -1628,7 +1629,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                         )}
                         <div>
                           <span className="wb-mini-badge wb-badge-vendor">Base</span>{" "}
-                          <strong>{firearm.name}</strong>
+                          <strong>{getItemName(firearm)}</strong>
                         </div>
                       </div>
                       <div className="wb-breakdown-nums">
@@ -1705,7 +1706,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                             <div style={{ minWidth: 0 }}>
                               <span className="wb-breakdown-slot">{mp.slotLabel}</span>
                               <div className="wb-breakdown-name">
-                                {mp.part.name}
+                                {getItemName(mp.part)}
                                 {mp.welded && (
                                   <span className="wb-mini-badge wb-badge-muted" style={{ marginLeft: 6 }}>
                                     Intégré
@@ -2181,7 +2182,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                   }}
                 >
                   <strong style={{ fontSize: 13 }}>
-                    Exporter le build actuel : {buildName || firearm.name}
+                    Exporter le build actuel : {buildName || getItemName(firearm)}
                   </strong>
                   <span className="tag tag-green">
                     {liveShareCode.length} car. • Hors-ligne
@@ -2209,7 +2210,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                     onClick={() =>
                       handleCopyShareCode(
                         formatBuildTextSummary(
-                          buildName || firearm.name,
+                          buildName || getItemName(firearm),
                           stats,
                           liveShareCode,
                         ),
@@ -2251,7 +2252,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                       <CheckCircle2 size={15} color="#22c55e" />
                       <strong>{importPreview.decoded.name}</strong>
                       <span className="tag tag-amber">
-                        {importPreview.stats.firearm.name}
+                        {getItemName(importPreview.stats.firearm)}
                       </span>
                       <span className="tag tag-blue">
                         {importPreview.stats.mountedParts.length} accessoires

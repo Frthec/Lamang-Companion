@@ -92,6 +92,7 @@ export interface WeaponFirearm {
   cid: number;
   id: string;
   name: string;
+  nameFr?: string;
   cat: WeaponCategory;
   mfr: string;
   cal: string;
@@ -119,6 +120,7 @@ export interface WeaponPart {
   cid: number;
   id: string;
   name: string;
+  nameFr?: string;
   sn?: string;
   cat: PartCategory;
   mfr: string;
@@ -141,6 +143,7 @@ export interface WeaponAmmo {
   cid: number;
   id: string;
   name: string;
+  nameFr?: string;
   sn: string;
   cal: string;
   w: number;
@@ -417,6 +420,10 @@ const SLOT_PRIORITY: Record<string, number> = {
   Hammer_F: 99,
   Cap_F: 100,
 };
+
+export function getItemName(item: { name: string; nameFr?: string }): string {
+  return item.nameFr || item.name;
+}
 
 export function getSlotLabel(slotKey: string): string {
   return SLOT_LABELS[slotKey] || slotKey.replace(/_F$/, "").replace(/_/g, " ");
@@ -857,12 +864,12 @@ export function computeBuildStats(
       });
 
       if (part.slots && part.slots.length > 0) {
-        walk(part.name, part.slots, node.children, path, depth + 1);
+        walk(getItemName(part), part.slots, node.children, path, depth + 1);
       }
     }
   };
 
-  walk(firearm.name, firearm.slots, rootChildren, [], 0);
+  walk(getItemName(firearm), firearm.slots, rootChildren, [], 0);
 
   let barrelMoa: number | null = null;
   let totalMoaMod = 0;
@@ -914,7 +921,7 @@ export function computeBuildStats(
     }
   };
 
-  registerSource(firearm.name, firearm.v, firearm.p, true);
+  registerSource(getItemName(firearm), firearm.v, firearm.p, true);
 
   for (const mp of mountedParts) {
     const p = mp.part;
@@ -949,7 +956,7 @@ export function computeBuildStats(
         zoomLabel = `${s.zMax}x`;
       }
       optics.push({
-        name: p.name,
+        name: getItemName(p),
         zoomLabel,
         lens: s.lens,
         nvg: Boolean(s.nvg),
@@ -958,7 +965,7 @@ export function computeBuildStats(
     }
 
     if (!mp.welded) {
-      registerSource(p.name, p.v, p.p, false);
+      registerSource(getItemName(p), p.v, p.p, false);
     }
   }
 
@@ -1274,7 +1281,8 @@ export function formatBuildTextSummary(
   shareCode: string,
 ): string {
   const lines: string[] = [];
-  lines.push(`**${buildName || stats.firearm.name}** — *${stats.firearm.name}* (${getCaliberLabel(stats.firearm.cal)})`);
+  const fwName = getItemName(stats.firearm);
+  lines.push(`**${buildName || fwName}** — *${fwName}* (${getCaliberLabel(stats.firearm.cal)})`);
   lines.push(
     `• Précision : ${stats.effectiveMoa !== null ? `${stats.effectiveMoa.toFixed(2)} MOA` : "—"} | Recul : ${formatSignedPercent(stats.recoilControl)} | Ergo : ${formatSignedPercent(stats.ergonomics)} | Bouche : ${formatSignedPercent(stats.muzzleEfficiency)}`,
   );
@@ -1288,7 +1296,7 @@ export function formatBuildTextSummary(
   }
   if (stats.ammo) {
     lines.push(
-      `• Munition : ${stats.ammo.name} (${stats.ammo.vel} m/s, arrêté par ${formatArmorClass(stats.ammo.armor)})`,
+      `• Munition : ${getItemName(stats.ammo)} (${stats.ammo.vel} m/s, arrêté par ${formatArmorClass(stats.ammo.armor)})`,
     );
   }
   lines.push("");
@@ -1297,7 +1305,7 @@ export function formatBuildTextSummary(
     if (mp.welded) continue;
     const bestV = getBestVendorOffer(mp.part.v);
     const src = bestV ? `${bestV.v} R.${bestV.r} (${formatUsdPrice(bestV.p)})` : "Butin uniquement";
-    lines.push(`${"  ".repeat(mp.depth)}- [${mp.slotLabel}] ${mp.part.name} — ${src}`);
+    lines.push(`${"  ".repeat(mp.depth)}- [${mp.slotLabel}] ${getItemName(mp.part)} — ${src}`);
   }
   if (stats.vendorRequirements.length > 0) {
     lines.push("");
