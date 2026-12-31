@@ -155,6 +155,7 @@ export interface WeaponAmmo {
   stack: number;
   accMod?: number;
   durMod?: number;
+  img?: string;
 }
 
 export interface WeaponDataset {

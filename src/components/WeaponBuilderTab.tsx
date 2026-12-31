@@ -99,7 +99,8 @@ function buildWikiImageUrl(wikiPath: string, imageFile?: string): string | null 
   if (!wikiPath || !imageFile) return null;
   const sep = wikiPath.includes("\\") ? "\\" : "/";
   const base = wikiPath.replace(/[\\/]+$/, "");
-  const absPath = `${base}${sep}images${sep}${imageFile}`;
+  const normalizedFile = imageFile.replace(/[\\/]+/g, sep);
+  const absPath = `${base}${sep}images${sep}${normalizedFile}`;
   return `wiki-asset://local/?p=${encodeURIComponent(absPath)}`;
 }
 
@@ -824,6 +825,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
       const isWelded = Boolean(sl.w);
       const partChips = part ? getPartStatChips(part).slice(0, 3) : [];
       const vendorTag = part ? formatPartVendorTag(part) : null;
+      const slotPartImg = part ? buildWikiImageUrl(wikiPath, part.img) : null;
 
       return (
         <div key={pathKey} className="wb-slot-branch">
@@ -839,6 +841,20 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
               setHoveredPartCid(null);
             }}
           >
+            {slotPartImg && (
+              <div className="wb-slot-thumb-box">
+                <img
+                  src={slotPartImg}
+                  alt={part?.name || ""}
+                  className="wb-slot-thumb"
+                  loading="lazy"
+                  onError={(e) => {
+                    const box = e.currentTarget.parentElement;
+                    if (box) box.style.display = "none";
+                  }}
+                />
+              </div>
+            )}
             <div className="wb-slot-row-main">
               <div className="wb-slot-header-line">
                 {depth > 0 && <ChevronRight size={12} className="wb-tree-arrow" />}
@@ -1013,26 +1029,45 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
               {filteredFirearms.map((fw) => {
                 const isActive = fw.cid === firearmCid;
                 const vInfo = formatFirearmVendorTag(fw);
+                const fwImg = buildWikiImageUrl(wikiPath, fw.img);
                 return (
                   <div
                     key={fw.id}
                     className={`wb-weapon-card ${isActive ? "active" : ""}`}
                     onClick={() => handleSelectFirearm(fw)}
                   >
-                    <div className="wb-weapon-card-top">
-                      <span className="wb-weapon-card-name">{fw.name}</span>
-                      <span className="wb-weapon-card-price">
-                        {formatUsdPrice(fw.p)}
-                      </span>
-                    </div>
-                    <div className="wb-weapon-card-sub">
-                      <span>{getCaliberLabel(fw.cal)}</span>
-                      <span>•</span>
-                      <span>{fw.rpm} RPM</span>
-                      <span>•</span>
-                      <span className={vInfo.isLootOnly ? "wb-text-amber" : ""}>
-                        {vInfo.label}
-                      </span>
+                    <div className="wb-weapon-card-row">
+                      {fwImg && (
+                        <div className="wb-weapon-thumb-box">
+                          <img
+                            src={fwImg}
+                            alt=""
+                            className="wb-weapon-thumb"
+                            loading="lazy"
+                            onError={(e) => {
+                              const box = e.currentTarget.parentElement;
+                              if (box) box.style.display = "none";
+                            }}
+                          />
+                        </div>
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="wb-weapon-card-top">
+                          <span className="wb-weapon-card-name">{fw.name}</span>
+                          <span className="wb-weapon-card-price">
+                            {formatUsdPrice(fw.p)}
+                          </span>
+                        </div>
+                        <div className="wb-weapon-card-sub">
+                          <span>{getCaliberLabel(fw.cal)}</span>
+                          <span>•</span>
+                          <span>{fw.rpm} RPM</span>
+                          <span>•</span>
+                          <span className={vInfo.isLootOnly ? "wb-text-amber" : ""}>
+                            {vInfo.label}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1463,14 +1498,18 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                         <div className="wb-candidate-top">
                           <div className="wb-candidate-head">
                             {partImg && (
-                              <img
-                                src={partImg}
-                                alt=""
-                                className="wb-candidate-thumb"
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                                }}
-                              />
+                              <div className="wb-candidate-thumb-box">
+                                <img
+                                  src={partImg}
+                                  alt={part.name}
+                                  className="wb-candidate-thumb"
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    const box = e.currentTarget.parentElement;
+                                    if (box) box.style.display = "none";
+                                  }}
+                                />
+                              </div>
                             )}
                             <div style={{ minWidth: 0 }}>
                               <div className="wb-candidate-name">
@@ -1576,9 +1615,21 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                   {/* Base firearm breakdown row */}
                   <div className="wb-breakdown-card wb-breakdown-base">
                     <div className="wb-breakdown-top">
-                      <div>
-                        <span className="wb-mini-badge wb-badge-vendor">Base</span>{" "}
-                        <strong>{firearm.name}</strong>
+                      <div className="wb-breakdown-head">
+                        {heroImageUrl && !imgFailed && (
+                          <div className="wb-breakdown-thumb-box">
+                            <img
+                              src={heroImageUrl}
+                              alt={firearm.name}
+                              className="wb-breakdown-thumb"
+                              loading="lazy"
+                            />
+                          </div>
+                        )}
+                        <div>
+                          <span className="wb-mini-badge wb-badge-vendor">Base</span>{" "}
+                          <strong>{firearm.name}</strong>
+                        </div>
                       </div>
                       <div className="wb-breakdown-nums">
                         <span>{formatUsdPrice(firearm.p)}</span>
@@ -1623,6 +1674,7 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                   {stats.mountedParts.map((mp) => {
                     const chips = getPartStatChips(mp.part);
                     const vendor = formatPartVendorTag(mp.part);
+                    const mpImg = buildWikiImageUrl(wikiPath, mp.part.img);
                     return (
                       <div
                         key={mp.path.join("/")}
@@ -1635,15 +1687,31 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
                         }}
                       >
                         <div className="wb-breakdown-top">
-                          <div style={{ minWidth: 0 }}>
-                            <span className="wb-breakdown-slot">{mp.slotLabel}</span>
-                            <div className="wb-breakdown-name">
-                              {mp.part.name}
-                              {mp.welded && (
-                                <span className="wb-mini-badge wb-badge-muted" style={{ marginLeft: 6 }}>
-                                  Intégré
-                                </span>
-                              )}
+                          <div className="wb-breakdown-head">
+                            {mpImg && (
+                              <div className="wb-breakdown-thumb-box">
+                                <img
+                                  src={mpImg}
+                                  alt={mp.part.name}
+                                  className="wb-breakdown-thumb"
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    const box = e.currentTarget.parentElement;
+                                    if (box) box.style.display = "none";
+                                  }}
+                                />
+                              </div>
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <span className="wb-breakdown-slot">{mp.slotLabel}</span>
+                              <div className="wb-breakdown-name">
+                                {mp.part.name}
+                                {mp.welded && (
+                                  <span className="wb-mini-badge wb-badge-muted" style={{ marginLeft: 6 }}>
+                                    Intégré
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <div className="wb-breakdown-nums">
@@ -1953,8 +2021,19 @@ export const WeaponBuilderTab = memo(function WeaponBuilderTab({
           {/* Selected Ammo Ballistics */}
           {stats.ammo && (
             <div className="wb-stat-section">
-              <div className="wb-stat-section-title">
-                Balistique — {stats.ammo.sn}
+              <div className="wb-stat-section-title" style={{ justifyContent: "space-between" }}>
+                <span>Balistique — {stats.ammo.sn}</span>
+                {buildWikiImageUrl(wikiPath, stats.ammo.img) && (
+                  <img
+                    src={buildWikiImageUrl(wikiPath, stats.ammo.img)!}
+                    alt={stats.ammo.sn}
+                    className="wb-ammo-thumb"
+                    loading="lazy"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                )}
               </div>
               <div className="wb-stat-row">
                 <span>Type / Pouvoir d'arrêt</span>
