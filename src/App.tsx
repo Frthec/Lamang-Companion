@@ -803,6 +803,7 @@ function MainApp() {
             onSaveHideout={persistHideout}
             todos={todos}
             onSaveTodos={persistTodos}
+            onAddTodo={addItemsToTodo}
             wikiByName={wikiByName}
             onOpenWiki={openWikiByQuery}
             focusStationId={focusStationId}
