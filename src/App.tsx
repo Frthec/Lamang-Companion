@@ -580,9 +580,7 @@ function MainApp() {
             {!railCollapsed && (
               <div className="brand-text">
                 <span className="brand-name">Lamang</span>
-                <span className="brand-sub">
-                  v{updateState?.currentVersion || "0.2.0"}
-                </span>
+                <span className="brand-sub">Companion</span>
               </div>
             )}
           </div>
@@ -667,6 +665,24 @@ function MainApp() {
               )}
             </button>
           )}
+
+          <button
+            className="rail-version"
+            onClick={() => {
+              setSettingsInitialSection("updates");
+              setSettingsOpen(true);
+            }}
+            title={`Version v${updateState?.currentVersion || "0.2.0"} — Vérifier les mises à jour`}
+          >
+            {railCollapsed ? (
+              <span className="mono">v{updateState?.currentVersion || "0.2.0"}</span>
+            ) : (
+              <>
+                <span>Version</span>
+                <span className="mono">v{updateState?.currentVersion || "0.2.0"}</span>
+              </>
+            )}
+          </button>
 
           <div className="profile-switcher-wrap" ref={profileRef}>
             <button

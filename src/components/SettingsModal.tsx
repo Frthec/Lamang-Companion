@@ -3,7 +3,6 @@ import {
   Check,
   Download,
   ExternalLink,
-  FolderOpen,
   Keyboard,
   Monitor,
   Plus,
@@ -139,13 +138,6 @@ export function SettingsModal({
       mode: nextActive.mode,
     });
     onToast("Profil supprimé");
-  };
-
-  const handlePickWikiDir = async () => {
-    const chosen = await gzw.pickWikiDir();
-    if (chosen) {
-      onToast("Dossier Wiki mis à jour", "success");
-    }
   };
 
   const handleChannelChange = async (channel: UpdateChannel) => {
@@ -314,31 +306,8 @@ export function SettingsModal({
                 })}
               </div>
 
-              {/* Wiki Directory */}
+              {/* Spotlight Display */}
               <div className="settings-card">
-                <div className="settings-row">
-                  <div style={{ minWidth: 0 }}>
-                    <strong style={{ fontSize: 13 }}>Dossier racine du Wiki</strong>
-                    <div
-                      className="mono"
-                      style={{
-                        fontSize: 11.5,
-                        color: "var(--text-muted)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        maxWidth: 420,
-                      }}
-                    >
-                      {config.wikiPath || "Wiki intégré par défaut"}
-                    </div>
-                  </div>
-                  <button className="btn btn-sm" onClick={handlePickWikiDir}>
-                    <FolderOpen size={13} />
-                    Changer
-                  </button>
-                </div>
-
                 <div className="settings-row">
                   <div>
                     <strong style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>

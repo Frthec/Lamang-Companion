@@ -193,6 +193,14 @@ a:hover {
   min-height: 36px;
 }
 
+.nav-rail.collapsed .brand-bar {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
 .brand-lockup {
   display: flex;
   align-items: center;
@@ -230,10 +238,12 @@ a:hover {
 }
 
 .brand-sub {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--text-muted);
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .rail-collapse-btn {
@@ -252,6 +262,33 @@ a:hover {
 .rail-collapse-btn:hover {
   background: var(--bg-surface-2);
   color: var(--text-primary);
+}
+
+.rail-version {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+
+.rail-version:hover {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.nav-rail.collapsed .rail-version {
+  justify-content: center;
+  padding: 4px 2px;
+  font-size: 9.5px;
 }
 
 /* Command search launcher in rail */
