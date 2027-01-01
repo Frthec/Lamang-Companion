@@ -113,6 +113,7 @@ export function SpotlightApp() {
   };
 
   useEffect(() => {
+    document.documentElement.classList.add("spotlight-body");
     document.body.classList.add("spotlight-body");
     window.gzw.getConfig().then(loadForConfig).catch(() => {});
     const unsubFocus = window.gzw.onSpotlightFocus(() => {

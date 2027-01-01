@@ -55,6 +55,11 @@ class AppErrorBoundary extends React.Component<
   }
 }
 
+if (window.location.hash === "#spotlight") {
+  document.documentElement.classList.add("spotlight-body");
+  document.body.classList.add("spotlight-body");
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <AppErrorBoundary>

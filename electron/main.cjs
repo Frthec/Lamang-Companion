@@ -586,7 +586,7 @@ function createSpotlightWindow(showImmediately = false) {
     show: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    hasShadow: true,
+    hasShadow: false,
     backgroundColor: "#00000000",
     title: "Lamang Spotlight",
     webPreferences: {
