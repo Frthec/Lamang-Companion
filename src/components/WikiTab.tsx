@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, PlusCircle, Link2, ArrowLeft, MapPin } from "lucide-react";
+import { BookOpen, PlusCircle, Link2, ArrowLeft, MapPin, Search, X } from "lucide-react";
 import type { WikiEntryMeta, CharacterProfile } from "../types";
 import { markdownToHtml } from "../utils/markdown";
 import { normalizeSearch, searchWikiEntries } from "../utils/search";
@@ -43,6 +43,7 @@ export function WikiTab({
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(600);
 
@@ -259,14 +260,24 @@ export function WikiTab({
     return resolved;
   }, [rawLinks, byName, selectedEntry]);
 
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  }, [selectedEntry?.relativePath]);
+
   if (!wikiPath) {
     return (
-      <div className="content-pane" style={{ textAlign: "center", paddingTop: 90 }}>
-        <BookOpen size={44} color="#f59e0b" />
-        <h2>Wiki intégré introuvable</h2>
-        <p style={{ color: "var(--muted)" }}>
-          Ajoute tes fiches Markdown dans le dossier <code>wiki/</code> du projet puis relance l'application.
-        </p>
+      <div className="content-pane" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="card empty-state-card" style={{ maxWidth: 460 }}>
+          <div className="empty-state-icon">
+            <BookOpen size={24} />
+          </div>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Wiki intégré introuvable</h2>
+          <p style={{ color: "var(--muted)", margin: 0, fontSize: 13 }}>
+            Ajoute tes fiches Markdown dans le dossier <code>wiki/</code> du projet puis relance l'application.
+          </p>
+        </div>
       </div>
     );
   }
@@ -275,12 +286,25 @@ export function WikiTab({
     <div className="split-layout">
       <aside className="sidebar">
         <div className="sidebar-controls">
-          <input
-            className="input"
-            placeholder="Nom FR/EN, marchand, lieu, mot-clé..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="search-field">
+            <Search size={14} className="search-field-icon" />
+            <input
+              className="input"
+              placeholder="Nom FR/EN, marchand, lieu, mot-clé..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                title="Effacer la recherche"
+                onClick={() => setQuery("")}
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
           <select
             className="select"
             value={category}
@@ -293,6 +317,32 @@ export function WikiTab({
               </option>
             ))}
           </select>
+          <div className="sidebar-meta-row">
+            <span className="tabular">
+              {filtered.length} fiche{filtered.length > 1 ? "s" : ""}
+              {filtered.length !== entries.length ? ` sur ${entries.length}` : ""}
+            </span>
+            {(query || category !== "ALL") && (
+              <button
+                type="button"
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--accent-hover)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+                onClick={() => {
+                  setQuery("");
+                  setCategory("ALL");
+                }}
+              >
+                Réinitialiser
+              </button>
+            )}
+          </div>
         </div>
         <div
           ref={listRef}
@@ -300,8 +350,8 @@ export function WikiTab({
           onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         >
           {filtered.length === 0 ? (
-            <div className="list-item-sub" style={{ padding: 14, textAlign: "center" }}>
-              Aucun résultat.
+            <div className="list-item-sub" style={{ padding: 20, textAlign: "center" }}>
+              Aucun résultat pour cette recherche.
             </div>
           ) : (
             <div style={{ position: "relative", height: totalHeight }}>
@@ -334,9 +384,9 @@ export function WikiTab({
         </div>
       </aside>
 
-      <section className="content-pane">
+      <section className="content-pane" ref={contentRef}>
         {selectedEntry ? (
-          <>
+          <div key={selectedEntry.relativePath} className="animate-content">
             <div className="wiki-header">
               <div>
                 <div
@@ -345,23 +395,30 @@ export function WikiTab({
                     alignItems: "center",
                     gap: 8,
                     flexWrap: "wrap",
-                    marginBottom: 6,
+                    marginBottom: 8,
                   }}
                 >
                   <span className="tag tag-amber">
-                    <BookOpen size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+                    <BookOpen size={12} />
                     {selectedEntry.category}
                   </span>
                   {selectedEntry.location && (
                     <span className="tag" title={selectedEntry.location.replace(/"/g, "")}>
-                      <MapPin size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+                      <MapPin size={12} />
                       {getPrimaryLocation(selectedEntry.location)}
                     </span>
                   )}
                 </div>
-                <h1 style={{ margin: 0, fontSize: 24 }}>{selectedEntry.name}</h1>
+                <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>
+                  {selectedEntry.frenchTitle || selectedEntry.name}
+                </h1>
+                {selectedEntry.frenchTitle && selectedEntry.frenchTitle !== selectedEntry.name && (
+                  <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 3 }}>
+                    {selectedEntry.name}
+                  </div>
+                )}
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
                 {history.length > 0 && (
                   <button className="btn" onClick={goBack} title="Page précédente">
                     <ArrowLeft size={14} /> Retour
@@ -417,10 +474,14 @@ export function WikiTab({
                 }
               }}
             />
-          </>
+          </div>
         ) : (
-          <div style={{ color: "var(--muted)", paddingTop: 40 }}>
-            Aucune fiche trouvée.
+          <div className="card empty-state-card">
+            <div className="empty-state-icon">
+              <BookOpen size={22} />
+            </div>
+            <div style={{ fontWeight: 700, color: "var(--text-strong)" }}>Aucune fiche trouvée</div>
+            <div style={{ fontSize: 12.5 }}>Modifie ta recherche ou change de catégorie dans le panneau de gauche.</div>
           </div>
         )}
       </section>

@@ -8,6 +8,7 @@ import {
   Wrench,
   CheckSquare,
   Map as MapIcon,
+  X,
 } from "lucide-react";
 import { DEFAULT_CHARACTERS, type CharacterProfile, type TodoItem, type WikiEntryMeta } from "../types";
 import {
@@ -441,19 +442,19 @@ export function SpotlightApp() {
   const renderIcon = (kind: SpotlightItem["kind"]) => {
     switch (kind) {
       case "calc":
-        return <Calculator size={17} color="#22c55e" />;
+        return <Calculator size={16} color="var(--green-bright)" />;
       case "hideout":
-        return <Hammer size={17} color="#f59e0b" />;
+        return <Hammer size={16} color="var(--accent-hover)" />;
       case "production":
-        return <FlaskConical size={17} color="#10b981" />;
+        return <FlaskConical size={16} color="var(--green-bright)" />;
       case "armory":
-        return <Wrench size={17} color="#fbbf24" />;
+        return <Wrench size={16} color="var(--accent-hover)" />;
       case "todo":
-        return <CheckSquare size={17} color="#38bdf8" />;
+        return <CheckSquare size={16} color="var(--blue)" />;
       case "tacmap":
-        return <MapIcon size={17} color="#a855f7" />;
+        return <MapIcon size={16} color="var(--blue)" />;
       default:
-        return <BookOpen size={17} color="#e6ebf2" />;
+        return <BookOpen size={16} color="var(--text-strong)" />;
     }
   };
 
@@ -461,7 +462,7 @@ export function SpotlightApp() {
     <div className="spotlight-wrap" onKeyDown={onKeyDown}>
       <div className="spotlight-card">
         <div className="spotlight-input-row">
-          <Search size={19} color="#f59e0b" />
+          <Search size={19} color="var(--accent-hover)" />
           <input
             ref={inputRef}
             autoFocus
@@ -470,6 +471,20 @@ export function SpotlightApp() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {query && (
+            <button
+              type="button"
+              className="btn btn-sm btn-icon"
+              style={{ width: 26, height: 26, padding: 0 }}
+              title="Effacer"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
           <span className={`tag ${activeChar.mode === "PVE" ? "tag-green" : "tag-red"}`}>
             {activeChar.name} • {activeChar.mode}
           </span>
@@ -479,7 +494,7 @@ export function SpotlightApp() {
           {results.length === 0 ? (
             <div
               className="list-item-sub"
-              style={{ padding: "22px 16px", textAlign: "center", fontSize: 13 }}
+              style={{ padding: "28px 16px", textAlign: "center", fontSize: 13 }}
             >
               Aucun résultat pour « {query.trim()} ».
             </div>
@@ -491,22 +506,35 @@ export function SpotlightApp() {
                 onMouseEnter={() => setSelectedIdx(idx)}
                 onClick={() => item.action()}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                  {renderIcon(item.kind)}
+                <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                  <span className="spotlight-icon-box">{renderIcon(item.kind)}</span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text-strong)" }}>
+                      {item.title}
+                    </div>
                     <div className="list-item-sub">{item.subtitle}</div>
                   </div>
                 </div>
-                {item.badge && <span className="tag tag-amber">{item.badge}</span>}
+                {item.badge && <span className="tag tag-amber tabular">{item.badge}</span>}
               </div>
             ))
           )}
         </div>
 
         <div className="spotlight-footer">
-          <span>↑↓ Naviguer • Entrée Ouvrir / Copier • Échap Fermer</span>
-          <span>Lamang Spotlight</span>
+          <div className="spotlight-hints">
+            <span className="spotlight-hint-item">
+              <kbd className="kbd">↑</kbd>
+              <kbd className="kbd">↓</kbd> Naviguer
+            </span>
+            <span className="spotlight-hint-item">
+              <kbd className="kbd">Entrée</kbd> Ouvrir / Copier
+            </span>
+            <span className="spotlight-hint-item">
+              <kbd className="kbd">Échap</kbd> Fermer
+            </span>
+          </div>
+          <span style={{ fontWeight: 600, color: "var(--accent-hover)" }}>Lamang Spotlight</span>
         </div>
       </div>
     </div>

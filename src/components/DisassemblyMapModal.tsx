@@ -260,32 +260,19 @@ export function DisassemblyMapModal({
   return (
     <div
       className="modal-backdrop"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0, 0, 0, 0.78)",
-        zIndex: 9000,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 18,
-      }}
+      style={{ zIndex: 9000, padding: 18 }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        className="modal-card"
         style={{
           width: "94vw",
           height: "90vh",
           maxWidth: 1600,
+          maxHeight: "90vh",
           background: "var(--bg)",
-          border: "1px solid var(--border)",
-          borderRadius: 12,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          boxShadow: "0 24px 64px rgba(0, 0, 0, 0.65)",
         }}
       >
         {/* En-tête de la modale */}

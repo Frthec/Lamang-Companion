@@ -12,6 +12,8 @@ import {
   BarChart3,
   ChevronRight,
   ChevronDown,
+  Search,
+  X,
 } from "lucide-react";
 import type { CharacterProfile, WikiEntryMeta } from "../types";
 import {
@@ -288,27 +290,48 @@ export function HideoutTab({
     commitStation({ level: nextLvl, collected: {} }, true);
   };
 
+  const hideoutOverall = useMemo(() => {
+    let cur = 0;
+    let max = 0;
+    for (const st of HIDEOUT_STATIONS) {
+      max += st.levels.length;
+      cur += Math.min(st.levels.length, modeState[st.id]?.level || 0);
+    }
+    return { cur, max, pct: max > 0 ? Math.round((cur / max) * 100) : 0 };
+  }, [modeState]);
+
+  const capList = [
+    { label: "Chaleur", val: caps.heat_control },
+    { label: "Extr./Réac.", val: caps.extraction_reaction },
+    { label: "Filtration", val: caps.filtration_processing },
+    { label: "Analyse", val: caps.analysis_precision },
+    { label: "Sécurité", val: caps.safety },
+    { label: "Calcul", val: caps.compute_capacity },
+    { label: "Électr.", val: caps.electronics_capability },
+    { label: "Méca.", val: caps.mechanical_engineering },
+    { label: "RF", val: caps.sensor_rf },
+  ];
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* Live Capabilities HUD */}
       <div className="caps-hud">
-        <span className="cap-pill" style={{ borderColor: caps.available_power > 0 ? "rgba(245,158,11,0.45)" : "rgba(239,68,68,0.5)" }}>
-          <Zap size={14} color="#f59e0b" />
+        <span className={`cap-pill ${caps.available_power > 0 ? "power-ok" : "power-low"}`}>
+          <Zap size={13} color={caps.available_power > 0 ? "var(--accent-hover)" : "var(--red-bright)"} />
           Énergie : <strong>{caps.available_power} kW</strong>
-          <span style={{ color: "var(--muted)" }}>({powerUsed}/{powerProduced} kW)</span>
+          <span style={{ color: "var(--muted)" }}>({powerUsed}/{powerProduced})</span>
         </span>
-        <span className="cap-pill">Chaleur <strong>{caps.heat_control}</strong></span>
-        <span className="cap-pill">Extr./Réac. <strong>{caps.extraction_reaction}</strong></span>
-        <span className="cap-pill">Filtration <strong>{caps.filtration_processing}</strong></span>
-        <span className="cap-pill">Analyse <strong>{caps.analysis_precision}</strong></span>
-        <span className="cap-pill">Sécurité <strong>{caps.safety}</strong></span>
-        <span className="cap-pill">Calcul <strong>{caps.compute_capacity}</strong></span>
-        <span className="cap-pill">Électr. <strong>{caps.electronics_capability}</strong></span>
-        <span className="cap-pill">Méca. <strong>{caps.mechanical_engineering}</strong></span>
-        <span className="cap-pill">RF <strong>{caps.sensor_rf}</strong></span>
-        <div style={{ marginLeft: "auto" }}>
+        {capList.map((c) => (
+          <span key={c.label} className={`cap-pill ${c.val > 0 ? "has-val" : ""}`}>
+            {c.label} <strong>{c.val}</strong>
+          </span>
+        ))}
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="tag tag-green tabular" title="Progression globale des établis">
+            Repère {hideoutOverall.cur}/{hideoutOverall.max} ({hideoutOverall.pct}%)
+          </span>
           <button className="btn btn-accent btn-sm" onClick={onPushAllToTodo}>
-            <Layers size={13} /> Tout regrouper dans la To-Do ({activeChar.name})
+            <Layers size={13} /> Tout envoyer vers To-Do ({activeChar.name})
           </button>
         </div>
       </div>
@@ -325,8 +348,8 @@ export function HideoutTab({
                   onClick={() => onSelectStation(tv.id)}
                 >
                   <div className="list-item-title">
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <BarChart3 size={13} color="#f59e0b" />
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                      <BarChart3 size={13} color="var(--accent-hover)" />
                       {tv.label}
                     </span>
                   </div>
@@ -348,6 +371,9 @@ export function HideoutTab({
                   const stMissingCaps = checkLevelCapabilities(stNext, caps).filter(
                     (c) => !c.met,
                   );
+                  const overallStationPct = isMax
+                    ? 100
+                    : Math.round(((stProg.level + stPct / 100) / Math.max(1, stMax)) * 100);
 
                   return (
                     <button
@@ -358,7 +384,7 @@ export function HideoutTab({
                       <div className="list-item-title">
                         <span>{st.name.split(" (")[0]}</span>
                         <span
-                          className={`tag ${
+                          className={`tag tabular ${
                             isMax
                               ? "tag-green"
                               : stMissingCaps.length > 0
@@ -378,6 +404,14 @@ export function HideoutTab({
                             ? `⚠ Manque ${stMissingCaps[0].shortLabel} ${stMissingCaps[0].current}/${stMissingCaps[0].required}`
                             : st.name.match(/\(([^)]+)\)/)?.[1] ?? ""}
                       </div>
+                      <div className="mini-progress-track">
+                        <div
+                          className={`mini-progress-fill ${
+                            isMax ? "full" : stMissingCaps.length > 0 ? "blocked" : ""
+                          }`}
+                          style={{ width: `${overallStationPct}%` }}
+                        />
+                      </div>
                     </button>
                   );
                 })}
@@ -388,20 +422,20 @@ export function HideoutTab({
 
         <section className="content-pane">
           {activeTotalView && computedTotals ? (
-            <>
+            <div key={activeTotalView.id} className="animate-content">
               <div className="wiki-header">
                 <div>
-                  <div style={{ fontSize: 12, color: "var(--accent)", fontWeight: 700 }}>
-                    RÉCAPITULATIF DU REPÈRE — {activeChar.name} ({activeChar.mode})
+                  <div style={{ fontSize: 11.5, color: "var(--accent-hover)", fontWeight: 700, letterSpacing: "0.06em" }}>
+                    RÉCAPITULATIF DU REPÈRE — {activeChar.name.toUpperCase()} ({activeChar.mode})
                   </div>
-                  <h1 style={{ margin: "4px 0 6px", fontSize: 22 }}>
+                  <h1 style={{ margin: "4px 0 8px", fontSize: 23, fontWeight: 800 }}>
                     {activeTotalView.label}
                   </h1>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <span className="tag tag-amber">
+                    <span className="tag tag-amber tabular">
                       {computedTotals.items.length} matériaux différents
                     </span>
-                    <span className={`tag ${computedTotals.remainingDollars > 0 ? "tag-amber" : "tag-green"}`}>
+                    <span className={`tag tabular ${computedTotals.remainingDollars > 0 ? "tag-amber" : "tag-green"}`}>
                       Dollars US :{" "}
                       {totalFilter === "REMAINING"
                         ? `${computedTotals.remainingDollars.toLocaleString("fr-FR")} $ restants`
@@ -409,19 +443,23 @@ export function HideoutTab({
                     </span>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <button
-                    className={`btn btn-sm ${totalFilter === "REMAINING" ? "btn-accent" : ""}`}
-                    onClick={() => setTotalFilter("REMAINING")}
-                  >
-                    Restant à trouver
-                  </button>
-                  <button
-                    className={`btn btn-sm ${totalFilter === "ALL" ? "btn-accent" : ""}`}
-                    onClick={() => setTotalFilter("ALL")}
-                  >
-                    Total complet (0 → MAX)
-                  </button>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={`seg-btn ${totalFilter === "REMAINING" ? "active" : ""}`}
+                      onClick={() => setTotalFilter("REMAINING")}
+                    >
+                      Restant à trouver
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${totalFilter === "ALL" ? "active" : ""}`}
+                      onClick={() => setTotalFilter("ALL")}
+                    >
+                      Total complet (0 → MAX)
+                    </button>
+                  </div>
                   <button
                     className="btn btn-green btn-sm"
                     onClick={() => {
@@ -441,12 +479,25 @@ export function HideoutTab({
               </div>
 
               <div style={{ marginBottom: 14 }}>
-                <input
-                  className="input"
-                  placeholder="Filtrer un matériau dans le total..."
-                  value={totalSearch}
-                  onChange={(e) => setTotalSearch(e.target.value)}
-                />
+                <div className="search-field">
+                  <Search size={14} className="search-field-icon" />
+                  <input
+                    className="input"
+                    placeholder="Filtrer un matériau dans le total..."
+                    value={totalSearch}
+                    onChange={(e) => setTotalSearch(e.target.value)}
+                  />
+                  {totalSearch && (
+                    <button
+                      type="button"
+                      className="search-clear-btn"
+                      title="Effacer"
+                      onClick={() => setTotalSearch("")}
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="card">
@@ -722,15 +773,15 @@ export function HideoutTab({
                   );
                 })()}
               </div>
-            </>
+            </div>
           ) : (
-          <>
+          <div key={station.id} className="animate-content">
           <div className="wiki-header">
             <div>
-              <div style={{ fontSize: 12, color: "var(--muted)" }}>{station.room}</div>
-              <h1 style={{ margin: "4px 0 4px", fontSize: 22 }}>{station.name}</h1>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span className="tag tag-amber">
+              <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{station.room}</div>
+              <h1 style={{ margin: "4px 0 8px", fontSize: 23, fontWeight: 800 }}>{station.name}</h1>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span className="tag tag-amber tabular">
                   Niveau actuel : {prog.level} / {maxLvl}
                 </span>
                 {nextLevelDef && formatProvidesSummary(nextLevelDef.provides) && (
@@ -768,12 +819,12 @@ export function HideoutTab({
           </div>
 
           {!nextLevelDef ? (
-            <div className="card" style={{ borderColor: "rgba(34,197,94,0.4)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <CheckCircle2 size={22} color="#22c55e" />
+            <div className="card" style={{ borderColor: "var(--green-border)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <CheckCircle2 size={24} color="var(--green-bright)" />
                 <div>
                   <strong>Niveau maximum atteint ({maxLvl}/{maxLvl})</strong>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
                     Cet établi est entièrement amélioré pour {activeChar.name} ({activeChar.mode}).
                   </div>
                 </div>
@@ -782,12 +833,12 @@ export function HideoutTab({
           ) : (
             <>
               {canUpgradeNow && (
-                <div className="card" style={{ borderColor: "rgba(34,197,94,0.5)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div className="card" style={{ borderColor: "var(--green-border)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                   <div>
-                    <strong style={{ color: "var(--green)" }}>
+                    <strong style={{ color: "var(--green-bright)" }}>
                       Prêt pour l'amélioration au niveau {nextLevelDef.level} !
                     </strong>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
                       Tous les matériaux et capacités requises sont réunis.
                     </div>
                   </div>
@@ -802,7 +853,7 @@ export function HideoutTab({
 
               {capChecks.length > 0 && (
                 <div className="card">
-                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, display: "flex", justifyContent: "space-between" }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Capacités requises (Niv. {nextLevelDef.level})</span>
                     {missingCaps.length > 0 ? (
                       <span className="tag tag-red">
@@ -826,9 +877,9 @@ export function HideoutTab({
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                           {check.met ? (
-                            <CheckCircle2 size={18} color="#22c55e" />
+                            <CheckCircle2 size={18} color="var(--green-bright)" />
                           ) : (
-                            <AlertTriangle size={18} color="#ef4444" />
+                            <AlertTriangle size={18} color="var(--red-bright)" />
                           )}
                           <div>
                             <div style={{ fontWeight: 600, fontSize: 13 }}>{check.label}</div>
@@ -839,7 +890,7 @@ export function HideoutTab({
                         </div>
 
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span className={`tag ${check.met ? "tag-green" : "tag-red"}`}>
+                          <span className={`tag tabular ${check.met ? "tag-green" : "tag-red"}`}>
                             {check.current} / {check.required}{unit}
                           </span>
                           {!check.met &&
@@ -861,7 +912,7 @@ export function HideoutTab({
 
               <div className="card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong>
+                  <strong className="tabular">
                     Matériaux requis — Niveau {nextLevelDef.level} ({percent}%)
                   </strong>
                   <span style={{ fontSize: 12, color: "var(--muted)" }}>
@@ -900,7 +951,7 @@ export function HideoutTab({
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 11, color: done ? "var(--green)" : "var(--muted)" }}>
+                        <div style={{ fontSize: 11, color: done ? "var(--green-bright)" : "var(--muted)" }} className="tabular">
                           {req.isDollars
                             ? done
                               ? "Argent prêt"
@@ -932,6 +983,7 @@ export function HideoutTab({
                           <>
                             <button
                               className="btn btn-sm"
+                              disabled={have <= 0}
                               onClick={() => adjustReq(req, -1)}
                             >
                               <Minus size={12} />
@@ -957,7 +1009,7 @@ export function HideoutTab({
               </div>
             </>
           )}
-          </>
+          </div>
           )}
         </section>
       </div>

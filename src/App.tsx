@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   Hammer,
@@ -11,6 +11,10 @@ import {
   Download,
   RefreshCw,
   Wrench,
+  ChevronDown,
+  Check,
+  Users,
+  CheckCircle2,
 } from "lucide-react";
 import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type MainTab, type TodoItem, type UpdateState, type WikiEntryMeta } from "./types";
 import {
@@ -33,7 +37,7 @@ import { WeaponBuilderTab } from "./components/WeaponBuilderTab";
 import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
 import { SpotlightApp } from "./components/SpotlightApp";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
 import { isEditableEventTarget, matchesShortcut } from "./utils/shortcuts";
 
 export function App() {
@@ -41,6 +45,11 @@ export function App() {
     return <SpotlightApp />;
   }
   return <MainCompanionApp />;
+}
+
+interface ToastState {
+  id: number;
+  message: string;
 }
 
 function MainCompanionApp() {
@@ -54,6 +63,9 @@ function MainCompanionApp() {
     activeCharacterId: "PVE",
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("characters");
+  const [charMenuOpen, setCharMenuOpen] = useState(false);
+  const charMenuRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<MainTab>("wiki");
   const [tacmapMounted, setTacmapMounted] = useState(false);
   const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
@@ -80,8 +92,9 @@ function MainCompanionApp() {
   const [hideout, setHideout] = useState<HideoutState>(() =>
     normalizeLoadedHideoutState(null),
   );
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const toastSeqRef = useRef(0);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "0.2.0-beta.2",
@@ -91,14 +104,48 @@ function MainCompanionApp() {
     isPortable: false,
   });
 
+  // Animated navigation indicator measurement
+  const navContainerRef = useRef<HTMLElement | null>(null);
+  const navBtnRefs = useRef<Partial<Record<MainTab, HTMLButtonElement | null>>>({});
+  const [navIndicator, setNavIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const openSettingsAt = useCallback((section: SettingsSection = "characters") => {
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  }, []);
+
   useEffect(() => {
     if (tab === "tacmap" && !tacmapMounted) {
       setTacmapMounted(true);
     }
   }, [tab, tacmapMounted]);
 
+  // Close character menu on outside click or Escape
+  useEffect(() => {
+    if (!charMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (charMenuRef.current && !charMenuRef.current.contains(e.target as Node)) {
+        setCharMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCharMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [charMenuOpen]);
+
   const notify = useCallback((msg: string) => {
-    setToast(msg);
+    toastSeqRef.current += 1;
+    setToast({ id: toastSeqRef.current, message: msg });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -218,12 +265,12 @@ function MainCompanionApp() {
         handleCycleCharacter();
       } else if (matchesShortcut(e, sc.openSettings)) {
         e.preventDefault();
-        setSettingsOpen(true);
+        openSettingsAt("characters");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [config.shortcuts, config.characters, config.activeCharacterId, settingsOpen]);
+  }, [config.shortcuts, config.characters, config.activeCharacterId, settingsOpen, openSettingsAt]);
 
   const wikiByName = useMemo(() => {
     const map = new Map<string, WikiEntryMeta>();
@@ -241,8 +288,46 @@ function MainCompanionApp() {
   const activeChar =
     characters.find((c) => c.id === config.activeCharacterId) ?? characters[0];
 
+  const openTodoCount = useMemo(
+    () =>
+      todos.filter((t) => !t.done && getTodoCharacterId(t) === activeChar.id).length,
+    [todos, activeChar.id],
+  );
+
+  // Measure sliding indicator whenever active tab or badge counts change
+  const updateNavIndicator = useCallback(() => {
+    const btn = navBtnRefs.current[tab];
+    if (!btn) return;
+    setNavIndicator({
+      left: btn.offsetLeft,
+      width: btn.offsetWidth,
+      ready: true,
+    });
+  }, [tab]);
+
+  useLayoutEffect(() => {
+    updateNavIndicator();
+  }, [updateNavIndicator, openTodoCount, weaponBuilds.length]);
+
+  useEffect(() => {
+    const navEl = navContainerRef.current;
+    if (!navEl) return;
+    const ro = new ResizeObserver(() => updateNavIndicator());
+    ro.observe(navEl);
+    window.addEventListener("resize", updateNavIndicator);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateNavIndicator);
+    };
+  }, [updateNavIndicator]);
+
   const handleSelectCharacter = async (charId: string) => {
     const chosen = characters.find((c) => c.id === charId) ?? characters[0];
+    setCharMenuOpen(false);
+    if (!window.gzw) {
+      setConfig((c) => ({ ...c, activeCharacterId: chosen.id, mode: chosen.mode }));
+      return;
+    }
     const updated = await window.gzw.setConfig({
       activeCharacterId: chosen.id,
       mode: chosen.mode,
@@ -465,94 +550,174 @@ function MainCompanionApp() {
     notify(`${items.length} matériau(x) ajouté(s) depuis « ${label} » (${activeChar.name})`);
   };
 
-  const openTodoCount = useMemo(
-    () =>
-      todos.filter((t) => !t.done && getTodoCharacterId(t) === activeChar.id).length,
-    [todos, activeChar.id],
-  );
+  const sc = config.shortcuts || DEFAULT_SHORTCUTS;
+
+  const navItems: {
+    id: MainTab;
+    label: string;
+    icon: ReactNode;
+    shortcut: string;
+    badge?: number;
+  }[] = [
+    { id: "wiki", label: "Wiki", icon: <BookOpen size={15} />, shortcut: sc.tabWiki },
+    { id: "hideout", label: "Repère", icon: <Hammer size={15} />, shortcut: sc.tabHideout },
+    {
+      id: "production",
+      label: "Production",
+      icon: <FlaskConical size={15} />,
+      shortcut: sc.tabProduction || DEFAULT_SHORTCUTS.tabProduction,
+    },
+    {
+      id: "armory",
+      label: "Armurerie",
+      icon: <Wrench size={15} />,
+      shortcut: sc.tabArmory || DEFAULT_SHORTCUTS.tabArmory,
+      badge: weaponBuilds.length > 0 ? weaponBuilds.length : undefined,
+    },
+    {
+      id: "todo",
+      label: "To-Do",
+      icon: <CheckSquare size={15} />,
+      shortcut: sc.tabTodo,
+      badge: openTodoCount > 0 ? openTodoCount : undefined,
+    },
+    { id: "tacmap", label: "TacMap", icon: <MapIcon size={15} />, shortcut: sc.tabTacmap },
+  ];
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
-          <div className="brand">
-            <Crosshair size={18} /> LAMANG COMPANION
+          <div className="brand" title="Lamang Companion — Gray Zone Warfare">
+            <span className="brand-mark">
+              <Crosshair size={16} />
+            </span>
+            <span className="brand-text">
+              <span className="brand-name">LAMANG</span>
+              <span className="brand-sub">Companion</span>
+            </span>
           </div>
-          <nav className="nav-tabs">
-            <button
-              className={`nav-tab ${tab === "wiki" ? "active" : ""}`}
-              onClick={() => setTab("wiki")}
-            >
-              <BookOpen size={15} /> Wiki
-            </button>
-            <button
-              className={`nav-tab ${tab === "hideout" ? "active" : ""}`}
-              onClick={() => setTab("hideout")}
-            >
-              <Hammer size={15} /> Repère
-            </button>
-            <button
-              className={`nav-tab ${tab === "production" ? "active" : ""}`}
-              onClick={() => setTab("production")}
-            >
-              <FlaskConical size={15} /> Production
-            </button>
-            <button
-              className={`nav-tab ${tab === "armory" ? "active" : ""}`}
-              onClick={() => setTab("armory")}
-            >
-              <Wrench size={15} /> Armurerie
-              {weaponBuilds.length > 0 && (
-                <span className="badge-pill">{weaponBuilds.length}</span>
-              )}
-            </button>
-            <button
-              className={`nav-tab ${tab === "todo" ? "active" : ""}`}
-              onClick={() => setTab("todo")}
-            >
-              <CheckSquare size={15} /> To-Do
-              {openTodoCount > 0 && (
-                <span className="badge-pill">{openTodoCount}</span>
-              )}
-            </button>
-            <button
-              className={`nav-tab ${tab === "tacmap" ? "active" : ""}`}
-              onClick={() => setTab("tacmap")}
-            >
-              <MapIcon size={15} /> GZW TacMap
-            </button>
+
+          <nav className="nav-tabs" ref={navContainerRef} aria-label="Navigation principale">
+            {navIndicator.ready && (
+              <div
+                className="nav-indicator"
+                style={{
+                  transform: `translateX(${navIndicator.left}px)`,
+                  width: navIndicator.width,
+                }}
+              />
+            )}
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  navBtnRefs.current[item.id] = el;
+                }}
+                id={`nav-tab-${item.id}`}
+                className={`nav-tab ${tab === item.id ? "active" : ""}`}
+                title={`${item.label} (${item.shortcut})`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                {item.badge !== undefined && (
+                  <span className="badge-pill">{item.badge}</span>
+                )}
+              </button>
+            ))}
           </nav>
         </div>
 
         <div className="topbar-right">
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span className={`tag ${activeChar.mode === "PVE" ? "tag-green" : "tag-red"}`}>
-              {activeChar.mode}
-            </span>
-            <select
-              className="select"
-              style={{ width: "auto", minWidth: 155, padding: "5px 8px", fontSize: 12, fontWeight: 600 }}
-              title="Personnage actif (gère jusqu'à 4 persos dans Paramètres)"
-              value={activeChar.id}
-              onChange={(e) => handleSelectCharacter(e.target.value)}
+          {/* Interactive Character Switcher */}
+          <div
+            className={`char-switcher ${charMenuOpen ? "open" : ""}`}
+            ref={charMenuRef}
+          >
+            <button
+              id="character-switcher-btn"
+              type="button"
+              className="char-trigger"
+              title={`Changer de personnage (${sc.toggleMode})`}
+              onClick={() => setCharMenuOpen((v) => !v)}
             >
-              {characters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.mode}{c.faction ? ` • ${c.faction}` : ""})
-                </option>
-              ))}
-            </select>
+              <span className={`tag ${activeChar.mode === "PVE" ? "tag-green" : "tag-red"}`}>
+                {activeChar.mode}
+              </span>
+              <span>{activeChar.name}</span>
+              {activeChar.faction && (
+                <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500 }}>
+                  • {activeChar.faction}
+                </span>
+              )}
+              <ChevronDown size={14} className="char-trigger-chevron" />
+            </button>
+
+            {charMenuOpen && (
+              <div className="char-popover" role="menu">
+                <div className="char-popover-header">
+                  <span>Personnages ({characters.length}/4)</span>
+                  <kbd className="kbd">{sc.toggleMode}</kbd>
+                </div>
+                {characters.map((c) => {
+                  const isActive = c.id === activeChar.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`char-option ${isActive ? "active" : ""}`}
+                      onClick={() => handleSelectCharacter(c.id)}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <span className={`tag ${c.mode === "PVE" ? "tag-green" : "tag-red"}`}>
+                          {c.mode}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-strong)" }}>
+                            {c.name}
+                          </div>
+                          {c.faction && (
+                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                              Faction : {c.faction}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {isActive && <Check size={15} color="var(--accent-hover)" />}
+                    </button>
+                  );
+                })}
+                <div className="char-option-footer">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ width: "100%" }}
+                    onClick={() => {
+                      setCharMenuOpen(false);
+                      openSettingsAt("characters");
+                    }}
+                  >
+                    <Users size={13} /> Gérer les personnages
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <button
-            className="btn"
-            title="Ouvrir le Spotlight flottant (Alt+Espace ou Ctrl+K)"
+            id="spotlight-trigger-btn"
+            className="spotlight-trigger"
+            title={`Ouvrir le Spotlight flottant (${sc.spotlightGlobal} ou ${sc.spotlightLocal})`}
             onClick={() => window.gzw?.toggleSpotlight()}
           >
-            <Search size={14} /> Spotlight
+            <Search size={14} color="var(--accent)" />
+            <span>Spotlight</span>
+            <kbd className="kbd">{sc.spotlightLocal}</kbd>
           </button>
 
           <button
+            id="update-check-btn"
             className={`btn ${
               updateState.status === "downloaded"
                 ? "btn-green"
@@ -574,7 +739,7 @@ function MainCompanionApp() {
               if (updateState.status === "downloaded") {
                 window.gzw?.installUpdate();
               } else if (updateState.status === "available") {
-                setSettingsOpen(true);
+                openSettingsAt("updates");
               } else {
                 notify("Vérification des mises à jour...");
                 const res = await window.gzw?.checkForUpdates();
@@ -587,7 +752,10 @@ function MainCompanionApp() {
             updateState.status === "downloading" ? (
               <Download size={14} />
             ) : (
-              <RefreshCw size={14} />
+              <RefreshCw
+                size={14}
+                className={updateState.status === "checking" ? "spin" : ""}
+              />
             )}
             {updateState.status === "checking"
               ? "Vérif..."
@@ -601,11 +769,13 @@ function MainCompanionApp() {
           </button>
 
           <button
-            className="btn"
-            title={`Paramètres & Raccourcis (${config.shortcuts?.openSettings || "Ctrl+,"})`}
-            onClick={() => setSettingsOpen(true)}
+            id="open-settings-btn"
+            className="btn btn-icon"
+            title={`Paramètres & Raccourcis (${sc.openSettings})`}
+            aria-label="Ouvrir les paramètres"
+            onClick={() => openSettingsAt("characters")}
           >
-            <Settings size={14} />
+            <Settings size={15} />
           </button>
         </div>
       </header>
@@ -699,6 +869,7 @@ function MainCompanionApp() {
         <SettingsModal
           config={config}
           updateState={updateState}
+          initialSection={settingsSection}
           onUpdateShortcuts={handleUpdateShortcuts}
           onUpdateSpotlightDisplay={handleUpdateSpotlightDisplay}
           onUpdateChannel={handleUpdateChannel}
@@ -708,7 +879,12 @@ function MainCompanionApp() {
         />
       )}
 
-      {toast && <div className="toast-banner">{toast}</div>}
+      {toast && (
+        <div key={toast.id} className="toast-banner" role="status">
+          <CheckCircle2 size={16} color="var(--accent-hover)" />
+          <span>{toast.message}</span>
+        </div>
+      )}
     </div>
   );
 }

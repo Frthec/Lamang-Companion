@@ -77,9 +77,9 @@ function getTraderBadgeProps(trader: ProductionQuestNode["trader"]): {
       return {
         className: "tag",
         style: {
-          borderColor: "rgba(192, 132, 252, 0.45)",
-          color: "#c084fc",
-          background: "rgba(192, 132, 252, 0.12)",
+          borderColor: "rgba(45, 212, 191, 0.4)",
+          color: "#2dd4bf",
+          background: "rgba(45, 212, 191, 0.12)",
         },
       };
     case "Artisan":
@@ -301,7 +301,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
               <span className="tag tag-amber">Artisan : 700 000 $</span>
               <span
                 className="tag"
-                style={{ borderColor: "rgba(192, 132, 252, 0.45)", color: "#c084fc" }}
+                style={{ borderColor: "rgba(45, 212, 191, 0.45)", color: "#2dd4bf" }}
               >
                 Turncoat : 500 000 $
               </span>
@@ -358,7 +358,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(239, 68, 68, 0.8)" />
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(244, 63, 94, 0.8)" />
               </marker>
               <marker
                 id="arrow-completed"
@@ -369,7 +369,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(34, 197, 94, 0.85)" />
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(16, 185, 129, 0.85)" />
               </marker>
               <marker
                 id="arrow-highlight"
@@ -391,10 +391,10 @@ export const ProductionTreeView = memo(function ProductionTreeView({
               const strokeColor = isHighlighted
                 ? "#f59e0b"
                 : edge.isCompleted
-                  ? "rgba(34, 197, 94, 0.78)"
+                  ? "rgba(16, 185, 129, 0.78)"
                   : edge.isSpecialBranch
-                    ? "rgba(239, 68, 68, 0.82)"
-                    : "rgba(239, 68, 68, 0.58)";
+                    ? "rgba(244, 63, 94, 0.82)"
+                    : "rgba(244, 63, 94, 0.56)";
               const marker = isHighlighted
                 ? "url(#arrow-highlight)"
                 : edge.isCompleted
@@ -407,8 +407,9 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth={isHighlighted ? 3 : 2.2}
-                  opacity={isDimmed ? 0.18 : 1}
+                  opacity={isDimmed ? 0.16 : 1}
                   markerEnd={marker}
+                  style={{ transition: "stroke 0.18s ease, opacity 0.18s ease, stroke-width 0.18s ease" }}
                 />
               );
             })}
@@ -432,16 +433,17 @@ export const ProductionTreeView = memo(function ProductionTreeView({
               >
                 <div
                   style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "var(--accent)",
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    color: "var(--accent-hover)",
                     textTransform: "uppercase",
-                    letterSpacing: "0.04em",
-                    padding: "6px 10px",
-                    borderRadius: 8,
+                    letterSpacing: "0.06em",
+                    padding: "7px 10px",
+                    borderRadius: 9,
                     background: "var(--panel)",
                     border: "1px solid var(--border)",
                     textAlign: "center",
+                    boxShadow: "var(--highlight-top)",
                   }}
                 >
                   {stepLabels[step]}
@@ -471,23 +473,25 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                       onMouseLeave={() => setHoveredId(null)}
                       className="card"
                       style={{
-                        padding: 12,
+                        padding: 13,
                         display: "flex",
                         flexDirection: "column",
                         gap: 8,
                         background: isCompleted
-                          ? "rgba(34, 197, 94, 0.08)"
+                          ? "rgba(16, 185, 129, 0.08)"
                           : undefined,
                         borderColor: isHovered
-                          ? "var(--accent)"
+                          ? "var(--accent-border)"
                           : isCompleted
-                            ? "rgba(34, 197, 94, 0.55)"
+                            ? "var(--green-border)"
                             : node.trader === "Vulture"
-                              ? "rgba(239, 68, 68, 0.35)"
+                              ? "rgba(244, 63, 94, 0.35)"
                               : node.trader === "Turncoat"
-                                ? "rgba(192, 132, 252, 0.4)"
+                                ? "rgba(45, 212, 191, 0.35)"
                                 : "var(--border)",
-                        transition: "border-color 0.15s ease, background 0.15s ease",
+                        transform: isHovered ? "translateY(-2px)" : "translateY(0)",
+                        boxShadow: isHovered ? "var(--shadow-md), var(--highlight-top)" : "var(--shadow-sm), var(--highlight-top)",
+                        transition: "border-color 0.16s ease, background 0.16s ease, transform 0.2s var(--ease-spring), box-shadow 0.2s ease",
                       }}
                     >
                       {/* Badges Marchand + Type / Statut */}
@@ -541,7 +545,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
 
                       {/* Titre FR + EN */}
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, lineHeight: 1.25, color: "var(--text-strong)" }}>
                           {node.titleFr}
                         </div>
                         {node.titleEn !== node.titleFr && (
@@ -557,9 +561,10 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                           style={{
                             fontSize: 12,
                             color: "var(--text)",
-                            background: "var(--panel-2)",
-                            padding: "6px 8px",
-                            borderRadius: 6,
+                            background: "rgba(255, 255, 255, 0.035)",
+                            border: "1px solid var(--border-subtle)",
+                            padding: "7px 9px",
+                            borderRadius: 7,
                           }}
                         >
                           {node.objective}
@@ -569,13 +574,14 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                       {/* Coût en $ (objectif financier) */}
                       {node.cashCost && (
                         <div
+                          className="tabular"
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 4,
                             fontSize: 12,
                             fontWeight: 700,
-                            color: "#f59e0b",
+                            color: "var(--accent-hover)",
                           }}
                         >
                           <DollarSign size={13} />
@@ -593,7 +599,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                             return (
                               <span
                                 key={capKey}
-                                className={`tag ${ok ? "tag-green" : "tag-red"}`}
+                                className={`tag tabular ${ok ? "tag-green" : "tag-red"}`}
                                 style={{
                                   display: "inline-flex",
                                   alignItems: "center",
@@ -626,13 +632,13 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                         >
                           <div
                             style={{
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight: 700,
                               color: "var(--muted)",
                               textTransform: "uppercase",
-                              letterSpacing: "0.04em",
+                              letterSpacing: "0.06em",
                               paddingBottom: 4,
-                              borderBottom: "1px solid var(--border)",
+                              borderBottom: "1px solid var(--border-subtle)",
                             }}
                           >
                             Récompense
@@ -640,13 +646,14 @@ export const ProductionTreeView = memo(function ProductionTreeView({
 
                           {node.cashReward && (
                             <div
+                              className="tabular"
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
                                 gap: 4,
                                 fontSize: 12,
                                 fontWeight: 700,
-                                color: "#22c55e",
+                                color: "var(--green-bright)",
                               }}
                             >
                               <Gift size={13} />
@@ -659,7 +666,7 @@ export const ProductionTreeView = memo(function ProductionTreeView({
                               style={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: "#c084fc",
+                                color: "#2dd4bf",
                               }}
                             >
                               {node.rewardNote}

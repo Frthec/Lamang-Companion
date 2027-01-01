@@ -13,6 +13,8 @@ import {
   ArrowRight,
   ImageOff,
   GitBranch,
+  Search,
+  X,
 } from "lucide-react";
 import type { CharacterProfile, WikiEntryMeta } from "../types";
 import { ProductionTreeView } from "./ProductionTreeView";
@@ -275,39 +277,35 @@ export const ProductionTab = memo(function ProductionTab({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "8px 14px",
-          borderBottom: "1px solid var(--border)",
-          background: "var(--panel)",
-          flexShrink: 0,
-        }}
-      >
-        <button
-          className={`btn btn-sm ${viewMode === "recipes" ? "btn-accent" : ""}`}
-          onClick={() => setViewMode("recipes")}
-        >
-          <FlaskConical size={13} /> Recettes & Démontage ({PRODUCTION_RECIPES.length})
-        </button>
-        <button
-          className={`btn btn-sm ${viewMode === "tree_lab" ? "btn-accent" : ""}`}
-          onClick={() => setViewMode("tree_lab")}
-        >
-          <GitBranch size={13} /> Arbre de quêtes (Labo)
-        </button>
-        <button
-          className={`btn btn-sm ${viewMode === "tree_workshop" ? "btn-accent" : ""}`}
-          onClick={() => setViewMode("tree_workshop")}
-        >
-          <GitBranch size={13} /> Arbre de quêtes (Atelier)
-        </button>
+      <div className="subnav-bar">
+        <div className="segmented">
+          <button
+            type="button"
+            className={`seg-btn ${viewMode === "recipes" ? "active" : ""}`}
+            onClick={() => setViewMode("recipes")}
+          >
+            <FlaskConical size={13} /> Recettes & Démontage
+            <span className="badge-pill">{PRODUCTION_RECIPES.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${viewMode === "tree_lab" ? "active" : ""}`}
+            onClick={() => setViewMode("tree_lab")}
+          >
+            <GitBranch size={13} /> Arbre de quêtes (Labo)
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${viewMode === "tree_workshop" ? "active" : ""}`}
+            onClick={() => setViewMode("tree_workshop")}
+          >
+            <GitBranch size={13} /> Arbre de quêtes (Atelier)
+          </button>
+        </div>
       </div>
 
       {viewMode !== "recipes" ? (
-        <div style={{ flex: 1, minHeight: 0 }}>
+        <div key={viewMode} className="animate-content" style={{ flex: 1, minHeight: 0 }}>
           <ProductionTreeView
             treeType={viewMode === "tree_workshop" ? "workshop" : "lab"}
             activeChar={activeChar}
@@ -318,15 +316,28 @@ export const ProductionTab = memo(function ProductionTab({
           />
         </div>
       ) : (
-    <div className="split-layout" style={{ flex: 1, minHeight: 0 }}>
+    <div className="split-layout animate-content" style={{ flex: 1, minHeight: 0 }}>
       <aside className="sidebar" style={{ width: 340 }}>
         <div className="sidebar-controls">
-          <input
-            className="input"
-            placeholder="Recette, matériau, quête, lieu..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="search-field">
+            <Search size={14} className="search-field-icon" />
+            <input
+              className="input"
+              placeholder="Recette, matériau, quête, lieu..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                title="Effacer la recherche"
+                onClick={() => setQuery("")}
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
           <select
             className="select"
             value={category}
@@ -351,11 +362,37 @@ export const ProductionTab = memo(function ProductionTab({
             <option value="default">Tri : Par catégorie</option>
             <option value="price_desc">Tri : Prix de vente décroissant</option>
           </select>
+          <div className="sidebar-meta-row">
+            <span className="tabular">
+              {filtered.length} recette{filtered.length > 1 ? "s" : ""}
+              {filtered.length !== PRODUCTION_RECIPES.length ? ` sur ${PRODUCTION_RECIPES.length}` : ""}
+            </span>
+            {(query || category !== "ALL") && (
+              <button
+                type="button"
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--accent-hover)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+                onClick={() => {
+                  setQuery("");
+                  setCategory("ALL");
+                }}
+              >
+                Réinitialiser
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="list-scroll">
           {filtered.length === 0 ? (
-            <div className="list-item-sub" style={{ padding: 14, textAlign: "center" }}>
+            <div className="list-item-sub" style={{ padding: 18, textAlign: "center" }}>
               Aucune recette trouvée.
             </div>
           ) : (
@@ -377,10 +414,11 @@ export const ProductionTab = memo(function ProductionTab({
                   </span>
                   {e.outputValue !== null ? (
                     <span
+                      className="tabular"
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: "#22c55e",
+                        color: "var(--green-bright)",
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -413,7 +451,7 @@ export const ProductionTab = memo(function ProductionTab({
             ? buildWikiImageUrl(wikiPath, recipe.imageFile)
             : null;
           return (
-            <>
+            <div key={recipe.id} className="animate-content">
               <div className="wiki-header" style={{ marginBottom: 16 }}>
                 <div>
                   <div
@@ -754,21 +792,10 @@ export const ProductionTab = memo(function ProductionTab({
               const wikiEntry = disSource ? undefined : findWikiEntry(mat);
               const lineTotal = mat.unitPrice !== null ? mat.unitPrice * mat.qty : null;
               return (
-                <div
-                  key={mat.enName}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    padding: "10px 12px",
-                    borderRadius: 8,
-                    background: "var(--panel-2)",
-                  }}
-                >
+                <div key={mat.enName} className="prod-item-row">
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>
-                      <span style={{ color: "var(--accent)", marginRight: 6 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text-strong)" }}>
+                      <span className="tabular" style={{ color: "var(--accent-hover)", marginRight: 6 }}>
                         {mat.qty}×
                       </span>
                       {mat.frName}
@@ -779,7 +806,7 @@ export const ProductionTab = memo(function ProductionTab({
                       </div>
                     )}
                     {disSource && (
-                      <div style={{ fontSize: 11, color: "var(--accent)", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--accent-hover)", marginTop: 2 }}>
                         Démontage : {disSource.nameFr}
                       </div>
                     )}
@@ -788,6 +815,7 @@ export const ProductionTab = memo(function ProductionTab({
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <div style={{ textAlign: "right" }}>
                       <div
+                        className="tabular"
                         style={{
                           fontSize: 12,
                           color: "var(--muted)",
@@ -802,7 +830,7 @@ export const ProductionTab = memo(function ProductionTab({
                         {lineTotal !== null ? formatUsd(lineTotal) : "N/A"}
                       </div>
                       {mat.qty > 1 && mat.unitPrice !== null && (
-                        <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                        <div className="tabular" style={{ fontSize: 11, color: "var(--muted)" }}>
                           {formatUsd(mat.unitPrice)} / u
                         </div>
                       )}
@@ -852,7 +880,7 @@ export const ProductionTab = memo(function ProductionTab({
               gap: 6,
             }}
           >
-            <ArrowRight size={15} color="#22c55e" />
+            <ArrowRight size={15} color="var(--green-bright)" />
             <span>
               {isDisassembly ? "Objets obtenus au démontage" : "Objet produit"}
             </span>
@@ -863,21 +891,10 @@ export const ProductionTab = memo(function ProductionTab({
               const wikiEntry = findWikiEntry(out);
               const lineTotal = out.unitPrice !== null ? out.unitPrice * out.qty : null;
               return (
-                <div
-                  key={out.enName}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    padding: "10px 12px",
-                    borderRadius: 8,
-                    background: "var(--panel-2)",
-                  }}
-                >
+                <div key={out.enName} className="prod-item-row">
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>
-                      <span style={{ color: "#22c55e", marginRight: 6 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text-strong)" }}>
+                      <span className="tabular" style={{ color: "var(--green-bright)", marginRight: 6 }}>
                         {out.qty}×
                       </span>
                       {out.frName}
@@ -891,10 +908,11 @@ export const ProductionTab = memo(function ProductionTab({
 
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <div
+                      className="tabular"
                       style={{
                         fontSize: 14,
                         fontWeight: 700,
-                        color: lineTotal !== null ? "#22c55e" : "var(--muted)",
+                        color: lineTotal !== null ? "var(--green-bright)" : "var(--muted)",
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -922,7 +940,7 @@ export const ProductionTab = memo(function ProductionTab({
         </div>
                 </div>
               </div>
-            </>
+            </div>
           );
         })()}
       </section>
