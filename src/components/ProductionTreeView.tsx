@@ -1,711 +1,346 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
-  CheckCircle2,
-  Circle,
   AlertTriangle,
-  FlaskConical,
-  DollarSign,
-  Gift,
   ArrowRight,
-  GitBranch,
-  Move,
+  Check,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import type { CharacterProfile } from "../types";
-import { CAPABILITY_META, type HideoutCapabilityKey } from "../data/hideoutData";
 import {
-  PRODUCTION_QUEST_TREE,
-  WORKSHOP_QUEST_TREE,
-  formatUsd,
-  type ProductionQuestNode,
-} from "../data/productionData";
+  CAPABILITY_META,
+  type HideoutCapabilityKey,
+} from "../data/hideoutData";
+import { formatUsd, type ProductionQuestNode } from "../data/productionData";
 
 interface ProductionTreeViewProps {
-  treeType: "lab" | "workshop";
-  activeChar: CharacterProfile;
-  capabilities: Record<HideoutCapabilityKey, number>;
-  completedQuestIds: Set<string>;
-  onToggleQuestCompleted: (questId: string) => void;
-  onSelectRecipe: (recipeId: string) => void;
+  title: string;
+  nodes: ProductionQuestNode[];
+  completedIds: Set<string>;
+  caps: Record<HideoutCapabilityKey, number>;
+  onToggleQuest: (questId: string) => void;
+  onJumpToRecipe: (recipeId: string) => void;
 }
 
-interface EdgePath {
-  id: string;
-  fromId: string;
-  toId: string;
-  d: string;
-  isSpecialBranch: boolean;
-  isCompleted: boolean;
-}
+const NODE_W = 248;
+const NODE_H = 152;
+const COL_GAP = 72;
+const ROW_GAP = 26;
+const PAD_X = 36;
+const PAD_Y = 58;
 
-const STEPS: (1 | 2 | 3 | 4 | 5 | 6)[] = [1, 2, 3, 4, 5, 6];
-
-const LAB_STEP_LABELS: Record<1 | 2 | 3 | 4 | 5 | 6, string> = {
-  1: "Étape 1 — Départ",
-  2: "Étape 2 — Bases & Stims",
-  3: "Étape 3 — Export & Raffinage",
-  4: "Étape 4 — Lab Rat & Vulture",
-  5: "Étape 5 — Final Lab Rat",
-  6: "Étape 6 — Final Vulture",
-};
-
-const WORKSHOP_STEP_LABELS: Record<1 | 2 | 3 | 4 | 5 | 6, string> = {
-  1: "Étape 1 — Fondations",
-  2: "Étape 2 — Piratage Niv. 1",
-  3: "Étape 3 — Export & Balises",
-  4: "Étape 4 — Artisan & Turncoat",
-  5: "Étape 5 — Balises avancées",
-  6: "Étape 6 — Piratage supérieur",
-};
-
-function getTraderBadgeProps(trader: ProductionQuestNode["trader"]): {
-  className: string;
-  style?: React.CSSProperties;
-} {
-  switch (trader) {
-    case "Vulture":
-      return { className: "tag tag-red" };
-    case "Lab Rat":
-      return {
-        className: "tag",
-        style: {
-          borderColor: "rgba(56, 189, 248, 0.4)",
-          color: "#38bdf8",
-          background: "rgba(56, 189, 248, 0.1)",
-        },
-      };
-    case "Turncoat":
-      return {
-        className: "tag",
-        style: {
-          borderColor: "rgba(45, 212, 191, 0.4)",
-          color: "#2dd4bf",
-          background: "rgba(45, 212, 191, 0.12)",
-        },
-      };
-    case "Artisan":
-      return { className: "tag tag-amber" };
-  }
-}
-
-export const ProductionTreeView = memo(function ProductionTreeView({
-  treeType,
-  activeChar,
-  capabilities,
-  completedQuestIds,
-  onToggleQuestCompleted,
-  onSelectRecipe,
+export function ProductionTreeView({
+  title,
+  nodes,
+  completedIds,
+  caps,
+  onToggleQuest,
+  onJumpToRecipe,
 }: ProductionTreeViewProps) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLDivElement | null>(null);
-  const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const panRef = useRef<{
-    active: boolean;
-    startX: number;
-    startY: number;
-    scrollLeft: number;
-    scrollTop: number;
-  }>({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
-
-  const [isPanning, setIsPanning] = useState(false);
-  const [edges, setEdges] = useState<EdgePath[]>([]);
-  const [svgSize, setSvgSize] = useState({ width: 0, height: 0 });
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  const treeNodes = treeType === "lab" ? PRODUCTION_QUEST_TREE : WORKSHOP_QUEST_TREE;
-  const stepLabels = treeType === "lab" ? LAB_STEP_LABELS : WORKSHOP_STEP_LABELS;
-
-  useEffect(() => {
-    nodeRefs.current.clear();
-    setHoveredId(null);
-    if (scrollRef.current) {
-      scrollRef.current.scrollLeft = 0;
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [treeType]);
-
-  const columns = useMemo(() => {
-    const map = new Map<number, ProductionQuestNode[]>();
-    for (const s of STEPS) map.set(s, []);
-    for (const node of treeNodes) {
-      map.get(node.step)?.push(node);
-    }
-    return map;
-  }, [treeNodes]);
-
-  const nodeById = useMemo(() => {
-    const map = new Map<string, ProductionQuestNode>();
-    for (const n of treeNodes) map.set(n.id, n);
-    return map;
-  }, [treeNodes]);
-
-  const completableCount = useMemo(
-    () => treeNodes.filter((q) => q.kind === "planque").length,
-    [treeNodes],
+  const [zoom, setZoom] = useState(0.92);
+  const [pan, setPan] = useState({ x: 16, y: 12 });
+  const [dragging, setDragging] = useState(false);
+  const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(
+    null,
   );
 
-  const completedCount = useMemo(
-    () =>
-      treeNodes.filter(
-        (q) => q.kind === "planque" && completedQuestIds.has(q.id),
-      ).length,
-    [treeNodes, completedQuestIds],
-  );
+  // Position nodes cleanly by step column
+  const layout = useMemo(() => {
+    const byStep = new Map<number, ProductionQuestNode[]>();
+    for (const n of nodes) {
+      const list = byStep.get(n.step) || [];
+      list.push(n);
+      byStep.set(n.step, list);
+    }
+    const steps = Array.from(byStep.keys()).sort((a, b) => a - b);
+    const maxRows = Math.max(1, ...steps.map((s) => (byStep.get(s) || []).length));
+    const totalH = PAD_Y + maxRows * (NODE_H + ROW_GAP) + 40;
+    const totalW = PAD_X * 2 + steps.length * NODE_W + (steps.length - 1) * COL_GAP;
 
-  // Déplacement à la souris avec le clic droit maintenu
-  useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!panRef.current.active || !scrollRef.current) return;
-      const dx = e.clientX - panRef.current.startX;
-      const dy = e.clientY - panRef.current.startY;
-      scrollRef.current.scrollLeft = panRef.current.scrollLeft - dx;
-      scrollRef.current.scrollTop = panRef.current.scrollTop - dy;
-    };
-    const onMouseUp = () => {
-      if (!panRef.current.active) return;
-      panRef.current.active = false;
-      setIsPanning(false);
-    };
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-    window.addEventListener("blur", onMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-      window.removeEventListener("blur", onMouseUp);
-    };
-  }, []);
+    const coords = new Map<string, { x: number; y: number }>();
+    steps.forEach((step, colIdx) => {
+      const colNodes = byStep.get(step) || [];
+      const colHeight = colNodes.length * NODE_H + (colNodes.length - 1) * ROW_GAP;
+      const startY = PAD_Y + Math.max(0, (totalH - PAD_Y - 40 - colHeight) / 2);
+      colNodes.forEach((node, rowIdx) => {
+        coords.set(node.id, {
+          x: PAD_X + colIdx * (NODE_W + COL_GAP),
+          y: startY + rowIdx * (NODE_H + ROW_GAP),
+        });
+      });
+    });
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 2 || !scrollRef.current) return;
-    e.preventDefault();
-    panRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      scrollLeft: scrollRef.current.scrollLeft,
-      scrollTop: scrollRef.current.scrollTop,
-    };
-    setIsPanning(true);
-  };
+    const edges: {
+      id: string;
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+      done: boolean;
+      available: boolean;
+    }[] = [];
 
-  const recomputeEdges = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const canvasRect = canvas.getBoundingClientRect();
-    const nextEdges: EdgePath[] = [];
-
-    for (const node of treeNodes) {
-      const targetEl = nodeRefs.current.get(node.id);
-      if (!targetEl) continue;
-      const tRect = targetEl.getBoundingClientRect();
-      const x2 = tRect.left - canvasRect.left - 3;
-      const y2 = tRect.top - canvasRect.top + tRect.height / 2;
-
+    for (const node of nodes) {
+      const toCoord = coords.get(node.id);
+      if (!toCoord) continue;
       for (const pid of node.parentIds) {
-        const srcEl = nodeRefs.current.get(pid);
-        if (!srcEl) continue;
-        const sRect = srcEl.getBoundingClientRect();
-        const x1 = sRect.right - canvasRect.left + 2;
-        const y1 = sRect.top - canvasRect.top + sRect.height / 2;
-        const dx = Math.max(44, (x2 - x1) * 0.48);
-        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
-        const srcNode = nodeById.get(pid);
-        nextEdges.push({
+        const fromCoord = coords.get(pid);
+        if (!fromCoord) continue;
+        const parentDone = completedIds.has(pid);
+        const childDone = completedIds.has(node.id);
+        edges.push({
           id: `${pid}->${node.id}`,
-          fromId: pid,
-          toId: node.id,
-          d,
-          isSpecialBranch:
-            node.trader === "Vulture" ||
-            srcNode?.trader === "Vulture" ||
-            node.trader === "Turncoat" ||
-            srcNode?.trader === "Turncoat",
-          isCompleted: completedQuestIds.has(pid),
+          from: { x: fromCoord.x + NODE_W, y: fromCoord.y + NODE_H / 2 },
+          to: { x: toCoord.x, y: toCoord.y + NODE_H / 2 },
+          done: parentDone && childDone,
+          available: parentDone && !childDone,
         });
       }
     }
 
-    setSvgSize({
-      width: canvas.scrollWidth,
-      height: canvas.scrollHeight,
-    });
-    setEdges(nextEdges);
-  }, [treeNodes, nodeById, completedQuestIds]);
+    return { steps, coords, edges, totalW, totalH };
+  }, [nodes, completedIds]);
 
-  useLayoutEffect(() => {
-    recomputeEdges();
-  }, [recomputeEdges, capabilities, treeType]);
+  const completedCount = useMemo(
+    () => nodes.filter((n) => completedIds.has(n.id)).length,
+    [nodes, completedIds],
+  );
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ro = new ResizeObserver(() => recomputeEdges());
-    ro.observe(canvas);
-    window.addEventListener("resize", recomputeEdges);
-    const t = window.setTimeout(recomputeEdges, 120);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", recomputeEdges);
-      window.clearTimeout(t);
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    setDragging(true);
+    dragOrigin.current = {
+      x: e.clientX,
+      y: e.clientY,
+      panX: pan.x,
+      panY: pan.y,
     };
-  }, [recomputeEdges]);
+  };
 
-  const registerNodeRef = (id: string) => (el: HTMLDivElement | null) => {
-    if (el) nodeRefs.current.set(id, el);
-    else nodeRefs.current.delete(id);
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragging || !dragOrigin.current) return;
+    const dx = e.clientX - dragOrigin.current.x;
+    const dy = e.clientY - dragOrigin.current.y;
+    setPan({ x: dragOrigin.current.panX + dx, y: dragOrigin.current.panY + dy });
+  };
+
+  const stopDrag = () => {
+    setDragging(false);
+    dragOrigin.current = null;
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) {
+      setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+      return;
+    }
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    setZoom((z) => Math.max(0.5, Math.min(1.4, Number((z + delta).toFixed(2)))));
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-      {/* En-tête résumé */}
-      <div
-        style={{
-          padding: "12px 20px",
-          borderBottom: "1px solid var(--border)",
-          background: "var(--panel)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <GitBranch size={18} color="#f59e0b" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {treeType === "lab"
-                ? `Arbre de quêtes — Laboratoire (${activeChar.name})`
-                : `Arbre de quêtes — Atelier électronique (${activeChar.name})`}
-            </div>
-            <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", alignItems: "center", gap: 6 }}>
-              <Move size={12} /> Maintiens le clic droit pour te déplacer • Clique sur une recette pour l'ouvrir
-            </div>
-          </div>
+    <div className="tree-shell">
+      <div className="tree-toolbar">
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <strong style={{ fontFamily: "var(--font-display)", fontSize: 13.5 }}>
+            {title}
+          </strong>
+          <span className="tag tag-emerald mono">
+            {completedCount} / {nodes.length} complétées
+          </span>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            Glisser pour naviguer • Cliquer la case pour valider une quête
+          </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span className="tag tag-green">
-            {completedCount} / {completableCount} complétées
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <button
+            className="btn btn-sm btn-icon"
+            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+            title="Dézoomer"
+          >
+            <ZoomOut size={14} />
+          </button>
+          <span className="mono" style={{ fontSize: 12, minWidth: 44, textAlign: "center" }}>
+            {Math.round(zoom * 100)}%
           </span>
-          {treeType === "lab" ? (
-            <>
-              <span className="tag" style={{ borderColor: "rgba(56, 189, 248, 0.4)", color: "#38bdf8" }}>
-                Lab Rat : 700 000 $
-              </span>
-              <span className="tag tag-red">Vulture : 1 500 000 $</span>
-              <span className="tag tag-amber">Total fonds : 2 200 000 $</span>
-            </>
-          ) : (
-            <>
-              <span className="tag tag-amber">Artisan : 700 000 $</span>
-              <span
-                className="tag"
-                style={{ borderColor: "rgba(45, 212, 191, 0.45)", color: "#2dd4bf" }}
-              >
-                Turncoat : 500 000 $
-              </span>
-              <span className="tag tag-amber">Total fonds : 1 200 000 $</span>
-            </>
-          )}
+          <button
+            className="btn btn-sm btn-icon"
+            onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
+            title="Zoomer"
+          >
+            <ZoomIn size={14} />
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() => {
+              setZoom(0.92);
+              setPan({ x: 16, y: 12 });
+            }}
+          >
+            <Maximize2 size={13} />
+            Recentrer
+          </button>
         </div>
       </div>
 
-      {/* Zone scrollable de l'arbre (déplacement au clic droit) */}
       <div
-        ref={scrollRef}
+        className={`tree-viewport ${dragging ? "dragging" : ""}`}
         onMouseDown={handleMouseDown}
-        onContextMenu={(e) => e.preventDefault()}
-        style={{
-          flex: 1,
-          overflow: "auto",
-          padding: 28,
-          cursor: isPanning ? "grabbing" : "default",
-          userSelect: isPanning ? "none" : "auto",
-        }}
+        onMouseMove={handleMouseMove}
+        onMouseUp={stopDrag}
+        onMouseLeave={stopDrag}
+        onWheel={handleWheel}
       >
         <div
-          ref={canvasRef}
+          className="tree-stage"
           style={{
-            position: "relative",
-            display: "inline-flex",
-            gap: 104,
-            alignItems: "flex-start",
-            minWidth: "max-content",
-            paddingBottom: 28,
-            paddingRight: 28,
+            width: layout.totalW,
+            height: layout.totalH,
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
           }}
         >
-          {/* Flèches SVG en arrière-plan */}
+          {/* Step Column Labels */}
+          {layout.steps.map((step, colIdx) => (
+            <div
+              key={step}
+              className="tree-step-label"
+              style={{ left: PAD_X + colIdx * (NODE_W + COL_GAP) }}
+            >
+              Étape {step}
+            </div>
+          ))}
+
+          {/* SVG Bezier Connections */}
           <svg
-            width={svgSize.width}
-            height={svgSize.height}
-            style={{
-              position: "absolute",
-              inset: 0,
-              pointerEvents: "none",
-              overflow: "visible",
-              zIndex: 0,
-            }}
+            width={layout.totalW}
+            height={layout.totalH}
+            style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
           >
-            <defs>
-              <marker
-                id="arrow-default"
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="6"
-                markerHeight="6"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(244, 63, 94, 0.8)" />
-              </marker>
-              <marker
-                id="arrow-completed"
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="6"
-                markerHeight="6"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(16, 185, 129, 0.85)" />
-              </marker>
-              <marker
-                id="arrow-highlight"
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f59e0b" />
-              </marker>
-            </defs>
-            {edges.map((edge) => {
-              const isHighlighted =
-                hoveredId !== null &&
-                (edge.fromId === hoveredId || edge.toId === hoveredId);
-              const isDimmed = hoveredId !== null && !isHighlighted;
-              const strokeColor = isHighlighted
-                ? "#f59e0b"
-                : edge.isCompleted
-                  ? "rgba(16, 185, 129, 0.78)"
-                  : edge.isSpecialBranch
-                    ? "rgba(244, 63, 94, 0.82)"
-                    : "rgba(244, 63, 94, 0.56)";
-              const marker = isHighlighted
-                ? "url(#arrow-highlight)"
-                : edge.isCompleted
-                  ? "url(#arrow-completed)"
-                  : "url(#arrow-default)";
+            {layout.edges.map((edge) => {
+              const midX = (edge.from.x + edge.to.x) / 2;
+              const d = `M ${edge.from.x} ${edge.from.y} C ${midX} ${edge.from.y}, ${midX} ${edge.to.y}, ${edge.to.x} ${edge.to.y}`;
+              const stroke = edge.done
+                ? "#34b37e"
+                : edge.available
+                  ? "#e2a93b"
+                  : "rgba(255,255,255,0.16)";
               return (
                 <path
                   key={edge.id}
-                  d={edge.d}
+                  d={d}
                   fill="none"
-                  stroke={strokeColor}
-                  strokeWidth={isHighlighted ? 3 : 2.2}
-                  opacity={isDimmed ? 0.16 : 1}
-                  markerEnd={marker}
-                  style={{ transition: "stroke 0.18s ease, opacity 0.18s ease, stroke-width 0.18s ease" }}
+                  stroke={stroke}
+                  strokeWidth={edge.done || edge.available ? 2.2 : 1.5}
                 />
               );
             })}
           </svg>
 
-          {/* Colonnes Étape 1 -> 6 */}
-          {STEPS.map((step) => {
-            const nodes = columns.get(step) || [];
-            if (nodes.length === 0) return null;
+          {/* Quest Nodes */}
+          {nodes.map((node) => {
+            const pos = layout.coords.get(node.id);
+            if (!pos) return null;
+            const isDone = completedIds.has(node.id);
+            const capEntries = Object.entries(node.requiresCapabilities || {}) as [
+              HideoutCapabilityKey,
+              number,
+            ][];
+
             return (
               <div
-                key={step}
-                style={{
-                  position: "relative",
-                  zIndex: 1,
-                  width: 274,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 18,
-                }}
+                key={node.id}
+                className={`quest-node ${isDone ? "completed" : ""}`}
+                style={{ left: pos.x, top: pos.y, minHeight: NODE_H }}
               >
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    color: "var(--accent-hover)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                    padding: "7px 10px",
-                    borderRadius: 9,
-                    background: "var(--panel)",
-                    border: "1px solid var(--border)",
-                    textAlign: "center",
-                    boxShadow: "var(--highlight-top)",
-                  }}
-                >
-                  {stepLabels[step]}
-                </div>
-
-                {nodes.map((node) => {
-                  const capEntries = node.requiresCapabilities
-                    ? (Object.entries(node.requiresCapabilities) as [
-                        HideoutCapabilityKey,
-                        number,
-                      ][])
-                    : [];
-                  const canComplete = node.kind === "planque";
-                  const isCompleted = canComplete && completedQuestIds.has(node.id);
-                  const isHovered = hoveredId === node.id;
-                  const traderBadge = getTraderBadgeProps(node.trader);
-                  const hasReward =
-                    Boolean(node.unlocksRecipeId && node.unlocksLabel) ||
-                    Boolean(node.cashReward) ||
-                    Boolean(node.rewardNote);
-
-                  return (
-                    <div
-                      key={node.id}
-                      ref={registerNodeRef(node.id)}
-                      onMouseEnter={() => setHoveredId(node.id)}
-                      onMouseLeave={() => setHoveredId(null)}
-                      className="card"
-                      style={{
-                        padding: 13,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                        background: isCompleted
-                          ? "rgba(16, 185, 129, 0.08)"
-                          : undefined,
-                        borderColor: isHovered
-                          ? "var(--accent-border)"
-                          : isCompleted
-                            ? "var(--green-border)"
-                            : node.trader === "Vulture"
-                              ? "rgba(244, 63, 94, 0.35)"
-                              : node.trader === "Turncoat"
-                                ? "rgba(45, 212, 191, 0.35)"
-                                : "var(--border)",
-                        transform: isHovered ? "translateY(-2px)" : "translateY(0)",
-                        boxShadow: isHovered ? "var(--shadow-md), var(--highlight-top)" : "var(--shadow-sm), var(--highlight-top)",
-                        transition: "border-color 0.16s ease, background 0.16s ease, transform 0.2s var(--ease-spring), box-shadow 0.2s ease",
-                      }}
-                    >
-                      {/* Badges Marchand + Type / Statut */}
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 6,
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <span className={traderBadge.className} style={traderBadge.style}>
-                          {node.trader}
+                <div className="quest-node-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", gap: 5, marginBottom: 4, flexWrap: "wrap" }}>
+                      <span className="tag" style={{ fontSize: 10 }}>
+                        {node.trader}
+                      </span>
+                      {node.kind !== "planque" && (
+                        <span
+                          className={`tag ${
+                            node.kind === "contrebande" ? "tag-crimson" : "tag-cyan"
+                          }`}
+                          style={{ fontSize: 10 }}
+                        >
+                          {node.kind}
                         </span>
-                        {node.kind === "export" && (
-                          <span className="tag tag-amber">Exportation</span>
-                        )}
-                        {node.kind === "contrebande" && (
-                          <span className="tag tag-red">Contrebande</span>
-                        )}
-                        {canComplete && (
-                          <button
-                            className={`btn btn-sm ${isCompleted ? "btn-green" : ""}`}
-                            style={{
-                              padding: "3px 8px",
-                              fontSize: 11,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 4,
-                            }}
-                            onClick={() => onToggleQuestCompleted(node.id)}
-                            title={
-                              isCompleted
-                                ? "Marquer comme non complétée"
-                                : "Marquer cette quête comme complétée"
-                            }
-                          >
-                            {isCompleted ? (
-                              <>
-                                <CheckCircle2 size={12} /> Complétée
-                              </>
-                            ) : (
-                              <>
-                                <Circle size={12} /> Compléter
-                              </>
-                            )}
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Titre FR + EN */}
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: 14, lineHeight: 1.25, color: "var(--text-strong)" }}>
-                          {node.titleFr}
-                        </div>
-                        {node.titleEn !== node.titleFr && (
-                          <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-                            {node.titleEn}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Objectif (si export / contrebande) */}
-                      {node.objective && (
-                        <div
-                          style={{
-                            fontSize: 12,
-                            color: "var(--text)",
-                            background: "rgba(255, 255, 255, 0.035)",
-                            border: "1px solid var(--border-subtle)",
-                            padding: "7px 9px",
-                            borderRadius: 7,
-                          }}
-                        >
-                          {node.objective}
-                        </div>
-                      )}
-
-                      {/* Coût en $ (objectif financier) */}
-                      {node.cashCost && (
-                        <div
-                          className="tabular"
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: "var(--accent-hover)",
-                          }}
-                        >
-                          <DollarSign size={13} />
-                          Fonds requis : {formatUsd(node.cashCost)}
-                        </div>
-                      )}
-
-                      {/* Capacités du Repère requises */}
-                      {capEntries.length > 0 && (
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                          {capEntries.map(([capKey, reqVal]) => {
-                            const meta = CAPABILITY_META[capKey];
-                            const curVal = capabilities[capKey] ?? 0;
-                            const ok = curVal >= reqVal;
-                            return (
-                              <span
-                                key={capKey}
-                                className={`tag tabular ${ok ? "tag-green" : "tag-red"}`}
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  fontSize: 11,
-                                  padding: "2px 6px",
-                                }}
-                              >
-                                {ok ? (
-                                  <CheckCircle2 size={11} />
-                                ) : (
-                                  <AlertTriangle size={11} />
-                                )}
-                                {meta?.shortLabel || capKey} {curVal}/{reqVal}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* Section Récompense */}
-                      {hasReward && (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 6,
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontSize: 10.5,
-                              fontWeight: 700,
-                              color: "var(--muted)",
-                              textTransform: "uppercase",
-                              letterSpacing: "0.06em",
-                              paddingBottom: 4,
-                              borderBottom: "1px solid var(--border-subtle)",
-                            }}
-                          >
-                            Récompense
-                          </div>
-
-                          {node.cashReward && (
-                            <div
-                              className="tabular"
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 4,
-                                fontSize: 12,
-                                fontWeight: 700,
-                                color: "var(--green-bright)",
-                              }}
-                            >
-                              <Gift size={13} />
-                              +{formatUsd(node.cashReward)}
-                            </div>
-                          )}
-
-                          {node.rewardNote && (
-                            <div
-                              style={{
-                                fontSize: 12,
-                                fontWeight: 600,
-                                color: "#2dd4bf",
-                              }}
-                            >
-                              {node.rewardNote}
-                            </div>
-                          )}
-
-                          {node.unlocksRecipeId && node.unlocksLabel && (
-                            <button
-                              className="btn btn-sm"
-                              style={{
-                                justifyContent: "space-between",
-                                width: "100%",
-                                borderColor: "rgba(34, 197, 94, 0.35)",
-                                color: "#4ade80",
-                              }}
-                              title={`Voir la recette : ${node.unlocksLabel}`}
-                              onClick={() => onSelectRecipe(node.unlocksRecipeId!)}
-                            >
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 5,
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                <FlaskConical size={12} />
-                                {node.unlocksLabel}
-                              </span>
-                              <ArrowRight size={12} style={{ flexShrink: 0 }} />
-                            </button>
-                          )}
-                        </div>
                       )}
                     </div>
-                  );
-                })}
+                    <h3 className="quest-node-title">{node.titleFr}</h3>
+                    <div className="quest-node-en">{node.titleEn}</div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`check-box ${isDone ? "checked" : ""}`}
+                    onClick={() => onToggleQuest(node.id)}
+                    title={isDone ? "Marquer comme non complétée" : "Marquer comme complétée"}
+                  >
+                    {isDone && <Check size={12} strokeWidth={3} />}
+                  </button>
+                </div>
+
+                {node.objective && (
+                  <div style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.35 }}>
+                    {node.objective}
+                  </div>
+                )}
+
+                {(node.cashCost || node.cashReward || node.rewardNote) && (
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    {node.cashCost && (
+                      <span className="tag tag-crimson mono" style={{ fontSize: 10.5 }}>
+                        Coût : {formatUsd(node.cashCost)}
+                      </span>
+                    )}
+                    {node.cashReward && (
+                      <span className="tag tag-emerald mono" style={{ fontSize: 10.5 }}>
+                        +{formatUsd(node.cashReward)}
+                      </span>
+                    )}
+                    {node.rewardNote && (
+                      <span className="tag tag-accent" style={{ fontSize: 10.5 }}>
+                        {node.rewardNote}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {capEntries.length > 0 && (
+                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                    {capEntries.map(([k, req]) => {
+                      const have = caps[k] || 0;
+                      const met = have >= req;
+                      const meta = CAPABILITY_META[k];
+                      return (
+                        <span
+                          key={k}
+                          className={`tag ${met ? "tag-emerald" : "tag-crimson"}`}
+                          style={{ fontSize: 10 }}
+                        >
+                          {met ? <Check size={10} /> : <AlertTriangle size={10} />}
+                          {meta.shortLabel} {have}/{req}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {node.unlocksRecipeId && node.unlocksLabel && (
+                  <button
+                    type="button"
+                    className="quest-unlock-btn"
+                    onClick={() => onJumpToRecipe(node.unlocksRecipeId!)}
+                  >
+                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {node.unlocksLabel}
+                    </span>
+                    <ArrowRight size={12} style={{ flexShrink: 0 }} />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -713,4 +348,4 @@ export const ProductionTreeView = memo(function ProductionTreeView({
       </div>
     </div>
   );
-});
+}

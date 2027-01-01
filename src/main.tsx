@@ -33,17 +33,26 @@ class AppErrorBoundary extends React.Component<
             justifyContent: "center",
             padding: 24,
             textAlign: "center",
-            background: "var(--bg)",
-            color: "var(--text)",
+            background: "var(--bg-canvas)",
+            color: "var(--text-primary)",
             gap: 12,
           }}
         >
-          <h2 style={{ margin: 0 }}>Une erreur inattendue est survenue</h2>
-          <p style={{ margin: 0, color: "var(--muted)", maxWidth: 520, fontSize: 13 }}>
+          <h2 style={{ margin: 0, fontFamily: "var(--font-display)" }}>
+            Une erreur inattendue est survenue
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              color: "var(--text-muted)",
+              maxWidth: 520,
+              fontSize: 13,
+            }}
+          >
             {this.state.message || "Erreur d'affichage dans Lamang Companion."}
           </p>
           <button
-            className="btn btn-accent"
+            className="btn btn-primary"
             onClick={() => window.location.reload()}
           >
             Recharger l'application
@@ -59,7 +68,6 @@ if (window.location.hash === "#spotlight") {
   document.documentElement.classList.add("spotlight-body");
   document.body.classList.add("spotlight-body");
 } else {
-  // Load modern web fonts asynchronously so startup & Spotlight never wait on network
   window.setTimeout(() => {
     const link = document.createElement("link");
     link.rel = "stylesheet";

@@ -1,414 +1,162 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { Copy, ExternalLink, MapPin, RefreshCw, X } from "lucide-react";
 import {
-  MapPin,
-  X,
-  RotateCw,
-  ExternalLink,
-  Filter,
-  ShieldCheck,
-  Lock,
-} from "lucide-react";
-import type {
-  ProductionRecipe,
-  TacMapRegionPreset,
+  getDisassemblyTacMapRegions,
+  type ProductionRecipe,
+  type TacMapRegionPreset,
 } from "../data/productionData";
+import { getGzw, isElectronEnv } from "../utils/gzwBridge";
+import type { ToastNotice } from "../App";
 
 interface DisassemblyMapModalProps {
   recipe: ProductionRecipe;
-  regions: TacMapRegionPreset[];
   onClose: () => void;
+  onToast: (msg: string, tone?: ToastNotice["tone"]) => void;
 }
 
-const TACMAP_BASE = "https://gzwtacmap.com/maps/lamang";
+const WebviewTag = "webview" as unknown as React.ElementType;
 
-function buildRegionMapUrl(region?: TacMapRegionPreset): string {
-  if (!region) return TACMAP_BASE;
-  return `${TACMAP_BASE}?x=${region.x}&y=${region.y}&z=${region.z}`;
+function buildTacMapUrl(region?: TacMapRegionPreset): string {
+  if (!region) return "https://gzwtacmap.com/maps/lamang";
+  return `https://gzwtacmap.com/maps/lamang?x=${region.x}&y=${region.y}&z=${region.z}`;
 }
-
-/**
- * Script injecté dans le webview isolé (partition éphémère) pour :
- * 1) Fermer automatiquement le bandeau d'avertissement ("I understand. Continue.")
- * 2) Ne garder activés QUE :
- *    - Disassembly Item (groupe 74)
- *    - Key-locked Doors (groupe 3)
- *    - Code-locked Doors (groupe 48)
- * Aucun impact sur la partition `persist:tacmap` de l'onglet GZW TacMap principal.
- */
-const AUTO_FILTER_SCRIPT = `
-(() => {
-  const WANTED_IDS = new Set([74, 3, 48]);
-  const WANTED_LABELS = new Set([
-    "disassembly item",
-    "key-locked doors",
-    "code-locked doors",
-  ]);
-
-  const dismissDisclaimer = () => {
-    const btns = Array.from(document.querySelectorAll("button"));
-    for (const btn of btns) {
-      const txt = (btn.textContent || "").trim().toLowerCase();
-      if (txt.includes("i understand") || txt === "continue" || txt === "continue.") {
-        btn.click();
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const isBlueActive = (el) => {
-    if (!el) return false;
-    const bg = window.getComputedStyle(el).backgroundColor || "";
-    const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
-    if (!m) return false;
-    const r = Number(m[1]);
-    const g = Number(m[2]);
-    const b = Number(m[3]);
-    const a = m[4] !== undefined ? Number(m[4]) : 1;
-    return a > 0.2 && b > 120 && b > r + 40 && b > g + 20;
-  };
-
-  const isRowActive = (row, toggleEl) => {
-    const cb = row.querySelector('input[type="checkbox"]');
-    if (cb) return cb.checked;
-
-    const target = toggleEl || row;
-    const ariaPressed = target.getAttribute?.("aria-pressed");
-    if (ariaPressed === "true") return true;
-    if (ariaPressed === "false") return false;
-
-    const ariaChecked = target.getAttribute?.("aria-checked");
-    if (ariaChecked === "true") return true;
-    if (ariaChecked === "false") return false;
-
-    const dataState = target.getAttribute?.("data-state") || row.getAttribute?.("data-state");
-    if (dataState === "checked" || dataState === "on" || dataState === "active") return true;
-    if (dataState === "unchecked" || dataState === "off" || dataState === "inactive") return false;
-
-    if (isBlueActive(row) || isBlueActive(target) || isBlueActive(row.parentElement)) {
-      return true;
-    }
-
-    const cls = ((target.className || "") + " " + (row.className || "")).toLowerCase();
-    if (cls.includes("bg-blue") || cls.includes("bg-primary")) return true;
-    if (cls.includes("line-through")) return false;
-
-    return false;
-  };
-
-  const applyFiltersOnce = () => {
-    dismissDisclaimer();
-
-    const detailLinks = Array.from(
-      document.querySelectorAll('a[href*="/maps/lamang/group/"]'),
-    );
-    if (detailLinks.length < 3) {
-      return { ready: false, toggled: 0, found: detailLinks.length };
-    }
-
-    const seenRows = new Set();
-    let toggled = 0;
-
-    for (const link of detailLinks) {
-      const href = link.getAttribute("href") || "";
-      const match = href.match(/\\/maps\\/lamang\\/group\\/(\\d+)/);
-      if (!match) continue;
-      const groupId = Number(match[1]);
-
-      // Remonter au conteneur de la ligne qui contient le bouton/label + le lien Details
-      let row = link.parentElement;
-      if (row && row.children.length <= 1 && row.parentElement) {
-        row = row.parentElement;
-      }
-      if (!row || seenRows.has(row)) continue;
-      seenRows.add(row);
-
-      // Trouver l'élément cliquable qui active/désactive ce groupe (pas le lien Details)
-      let toggleEl =
-        row.querySelector('input[type="checkbox"]') ||
-        Array.from(row.querySelectorAll("button")).find(
-          (b) => !b.contains(link) && (b.textContent || "").trim().toLowerCase() !== "details",
-        ) ||
-        Array.from(row.children).find((el) => el !== link && !el.contains(link)) ||
-        null;
-
-      const labelText = (toggleEl?.textContent || row.textContent || "")
-        .replace(/details/gi, "")
-        .trim()
-        .toLowerCase();
-
-      const shouldBeOn = WANTED_IDS.has(groupId) || WANTED_LABELS.has(labelText);
-      const currentlyOn = isRowActive(row, toggleEl);
-
-      if (shouldBeOn !== currentlyOn && toggleEl) {
-        toggleEl.click();
-        toggled++;
-      }
-    }
-
-    return { ready: true, toggled, found: seenRows.size };
-  };
-
-  if (window.__gzwFilterTimer) {
-    clearInterval(window.__gzwFilterTimer);
-  }
-
-  let attempts = 0;
-  let applied = false;
-
-  const tick = () => {
-    attempts++;
-    const res = applyFiltersOnce();
-    if (res.ready && !applied) {
-      applied = true;
-      // Deuxième passe rapide après 350ms pour vérifier que le disclaimer n'a pas bloqué un clic
-      setTimeout(() => {
-        applyFiltersOnce();
-      }, 350);
-      clearInterval(window.__gzwFilterTimer);
-      window.__gzwFilterTimer = null;
-    } else if (attempts >= 24) {
-      clearInterval(window.__gzwFilterTimer);
-      window.__gzwFilterTimer = null;
-    }
-  };
-
-  tick();
-  if (!applied) {
-    window.__gzwFilterTimer = setInterval(tick, 350);
-  }
-  return "started";
-})();
-`;
 
 export function DisassemblyMapModal({
   recipe,
-  regions,
   onClose,
+  onToast,
 }: DisassemblyMapModalProps) {
-  const webviewRef = useRef<any>(null);
-  const [activeRegionIdx, setActiveRegionIdx] = useState(0);
-  const [filterStatus, setFilterStatus] = useState<"loading" | "applied">(
-    "loading",
+  const gzw = useMemo(() => getGzw(), []);
+  const regions = useMemo(
+    () => getDisassemblyTacMapRegions(recipe.sourceLocation),
+    [recipe.sourceLocation],
   );
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const webviewRef = useRef<HTMLElement | null>(null);
+  const inElectron = isElectronEnv();
 
-  const activeRegion = regions[activeRegionIdx] ?? regions[0];
+  const currentRegion = regions[selectedIdx] || regions[0];
+  const targetUrl = buildTacMapUrl(currentRegion);
 
-  const [initialUrl] = useState(() => buildRegionMapUrl(regions[0]));
-
-  const currentUrl = useMemo(
-    () => buildRegionMapUrl(activeRegion),
-    [activeRegion],
-  );
-
-  // Fermer avec Échap
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
-  const runFilterScript = () => {
-    const wv = webviewRef.current;
-    if (!wv || typeof wv.executeJavaScript !== "function") return;
-    wv.executeJavaScript(AUTO_FILTER_SCRIPT).catch(() => {
-      // Ignorer si la page est en cours de navigation
-    });
-  };
-
-  // Appliquer le filtre automatique dès que la carte est prête
-  useEffect(() => {
-    const wv = webviewRef.current;
-    if (!wv) return;
-
-    const handleDomReady = () => {
-      runFilterScript();
-    };
-
-    const handleStartLoading = () => {
-      setFilterStatus("loading");
-    };
-
-    const handleStopLoading = () => {
-      setFilterStatus("applied");
-    };
-
-    wv.addEventListener("dom-ready", handleDomReady);
-    wv.addEventListener("did-start-loading", handleStartLoading);
-    wv.addEventListener("did-stop-loading", handleStopLoading);
-    return () => {
-      wv.removeEventListener("dom-ready", handleDomReady);
-      wv.removeEventListener("did-start-loading", handleStartLoading);
-      wv.removeEventListener("did-stop-loading", handleStopLoading);
-    };
-  }, []);
-
-  const handleSelectRegion = (idx: number) => {
-    setActiveRegionIdx(idx);
-    setFilterStatus("loading");
-    const target = regions[idx];
-    if (webviewRef.current?.loadURL) {
-      webviewRef.current.loadURL(buildRegionMapUrl(target));
-    }
+  const handleReload = () => {
+    const wv = webviewRef.current as (HTMLElement & { reload?: () => void }) | null;
+    wv?.reload?.();
   };
 
   return (
     <div
       className="modal-backdrop"
-      style={{ zIndex: 9000, padding: 18 }}
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        className="modal-card"
-        style={{
-          width: "94vw",
-          height: "90vh",
-          maxWidth: 1600,
-          maxHeight: "90vh",
-          background: "var(--bg)",
-        }}
-      >
-        {/* En-tête de la modale */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "10px 14px",
-            background: "var(--panel)",
-            borderBottom: "1px solid var(--border)",
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <MapPin size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: 14,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                Emplacements — {recipe.nameFr}
-              </div>
-              <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                {recipe.nameEn} • Filtre : Objets à démonter + Portes barrées (clés & codes)
-              </div>
-            </div>
+      <div className="modal-dialog map-modal" role="dialog" aria-modal="true">
+        <div className="modal-header">
+          <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+            <h2 className="modal-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <MapPin size={16} style={{ color: "var(--accent)" }} />
+              Emplacements — {recipe.nameFr}
+            </h2>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Session TacMap isolée (tes filtres de l'onglet TacMap principal sont préservés)
+            </span>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <span
-              className="tag tag-green"
-              title="Cette carte utilise une session éphémère séparée : tes filtres et marqueurs dans l'onglet GZW TacMap principal ne sont jamais modifiés."
-            >
-              <ShieldCheck size={12} /> Session isolée
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {currentRegion && (
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  gzw.copyText(`${currentRegion.label} (${currentRegion.grid})`);
+                  onToast(`Coordonnées copiées : ${currentRegion.grid}`);
+                }}
+              >
+                <Copy size={13} />
+                <span className="mono">{currentRegion.grid}</span>
+              </button>
+            )}
             <button
               className="btn btn-sm"
-              onClick={onClose}
-              title="Fermer (Échap)"
+              onClick={handleReload}
+              title="Recharger la carte"
             >
-              <X size={14} /> Fermer
+              <RefreshCw size={13} />
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() => gzw.openExternal(targetUrl)}
+              title="Ouvrir dans le navigateur"
+            >
+              <ExternalLink size={13} />
+            </button>
+            <button
+              className="btn btn-ghost btn-icon btn-sm"
+              onClick={onClose}
+              aria-label="Fermer"
+            >
+              <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Barre de contrôles (régions + filtres + actions) */}
-        <div
-          className="tacmap-bar"
-          style={{
-            flexWrap: "wrap",
-            gap: 6,
-            padding: "7px 14px",
-          }}
-        >
-          {regions.map((reg, idx) => {
-            const isSelected = idx === activeRegionIdx;
-            return (
-              <button
-                key={reg.label}
-                className={`btn btn-sm ${isSelected ? "btn-accent" : ""}`}
-                onClick={() => handleSelectRegion(idx)}
-                title={`Centrer sur ${reg.label} (${reg.grid})`}
-              >
-                <MapPin size={12} /> {reg.label} ({reg.grid})
-              </button>
-            );
-          })}
-
+        {regions.length > 0 && (
           <div
             style={{
-              width: 1,
-              height: 18,
-              background: "var(--border)",
-              margin: "0 4px",
-            }}
-          />
-
-          <button
-            className="btn btn-sm"
-            onClick={runFilterScript}
-            title="Réappliquer le filtre : uniquement Objets à démonter + Portes à clé + Portes à code"
-          >
-            <Filter size={12} /> Réappliquer filtres
-          </button>
-
-          <button
-            className="btn btn-sm"
-            onClick={() => webviewRef.current?.reload?.()}
-            title="Recharger la carte"
-          >
-            <RotateCw size={12} />
-          </button>
-
-          <span
-            style={{
-              fontSize: 11,
-              color: "var(--muted)",
-              display: "inline-flex",
+              padding: "9px 18px",
+              borderBottom: "1px solid var(--border-subtle)",
+              background: "var(--bg-rail)",
+              display: "flex",
               alignItems: "center",
-              gap: 4,
-              marginLeft: 4,
+              gap: 8,
+              flexWrap: "wrap",
             }}
           >
-            <Lock size={11} />
-            {filterStatus === "loading"
-              ? "Chargement de la zone..."
-              : "Objets à démonter + Portes barrées"}
-          </span>
+            <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>
+              Zones de spawn :
+            </span>
+            {regions.map((reg, idx) => (
+              <button
+                key={reg.label}
+                className={`chip ${idx === selectedIdx ? "active" : ""}`}
+                onClick={() => setSelectedIdx(idx)}
+              >
+                <span>{reg.label}</span>
+                <span className="chip-count">{reg.grid}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
-          <button
-            className="btn btn-sm"
-            style={{ marginLeft: "auto" }}
-            onClick={() => window.gzw.openExternal(currentUrl)}
-            title="Ouvrir cette vue dans le navigateur externe"
-          >
-            <ExternalLink size={12} /> Navigateur externe
-          </button>
-        </div>
-
-        {/* Webview isolée (partition sans "persist:" = éphémère, indépendante de persist:tacmap) */}
-        <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
-          {/* @ts-expect-error Electron webview tag */}
-          <webview
-            ref={webviewRef}
-            src={initialUrl}
-            partition="tacmap-disassembly-preview"
-            className="tacmap-webview"
-            style={{ width: "100%", height: "100%" }}
-          />
+        <div className="tacmap-stage">
+          {inElectron ? (
+            <WebviewTag
+              ref={webviewRef}
+              key={targetUrl}
+              src={targetUrl}
+              partition="disassembly-ephemeral"
+              className="tacmap-webview"
+            />
+          ) : (
+            <div className="empty-state">
+              <div className="empty-state-icon">
+                <MapPin size={22} />
+              </div>
+              <h3>Aperçu TacMap isolé</h3>
+              <p>
+                Dans l'application Electron, cette fenêtre ouvre directement{" "}
+                <code>gzwtacmap.com</code> centré sur{" "}
+                <strong>{currentRegion?.label || recipe.sourceLocation}</strong> (
+                {currentRegion?.grid}).
+              </p>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => gzw.openExternal(targetUrl)}
+              >
+                <ExternalLink size={13} />
+                Ouvrir gzwtacmap.com
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

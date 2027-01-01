@@ -445,7 +445,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    backgroundColor: "#0d0f12",
+    backgroundColor: "#0b0d10",
     title: "Lamang Companion",
     autoHideMenuBar: true,
     webPreferences: {

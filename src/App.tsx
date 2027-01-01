@@ -1,704 +1,751 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
-  Hammer,
-  FlaskConical,
-  CheckSquare,
-  Map as MapIcon,
-  Search,
-  Crosshair,
-  Settings,
-  Download,
-  RefreshCw,
-  Wrench,
-  ChevronDown,
   Check,
-  Users,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  Crosshair,
+  Download,
+  FlaskConical,
+  Hammer,
+  Info,
+  Map as MapIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Settings,
+  Users,
+  AlertTriangle,
 } from "lucide-react";
-import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS, type AppConfig, type AppShortcuts, type CharacterProfile, type MainTab, type TodoItem, type UpdateState, type WikiEntryMeta } from "./types";
+import type {
+  AppConfig,
+  CharacterProfile,
+  MainTab,
+  SpotlightTarget,
+  TodoItem,
+  UpdateState,
+  WikiEntryMeta,
+} from "./types";
+import { DEFAULT_CHARACTERS, DEFAULT_SHORTCUTS } from "./types";
 import {
-  HIDEOUT_STATIONS,
-  normalizeLoadedHideoutState,
-  buildMergedTodosFromStations,
-  mergeDuplicateTodos,
+  createEmptyHideoutState,
   getTodoCharacterId,
-  createEmptyCharacterHideout,
-  formatSourcesNote,
-  normalizeHideoutItemName,
+  normalizeLoadedHideoutState,
   type HideoutState,
-  type HideoutStationDef,
 } from "./data/hideoutData";
 import type { WeaponBuild } from "./data/weaponBuilderEngine";
+import { isEditableEventTarget, matchesShortcut } from "./utils/shortcuts";
+import { getGzw } from "./utils/gzwBridge";
 import { WikiTab } from "./components/WikiTab";
 import { HideoutTab } from "./components/HideoutTab";
 import { ProductionTab } from "./components/ProductionTab";
 import { WeaponBuilderTab } from "./components/WeaponBuilderTab";
 import { TodoTab } from "./components/TodoTab";
 import { TacMapTab } from "./components/TacMapTab";
+import { SettingsModal } from "./components/SettingsModal";
 import { SpotlightApp } from "./components/SpotlightApp";
-import { SettingsModal, type SettingsSection } from "./components/SettingsModal";
-import { isEditableEventTarget, matchesShortcut } from "./utils/shortcuts";
 
-export function App() {
-  if (window.location.hash === "#spotlight") {
-    return <SpotlightApp />;
-  }
-  return <MainCompanionApp />;
-}
-
-interface ToastState {
+export interface ToastNotice {
   id: number;
   message: string;
+  tone?: "default" | "success" | "error";
 }
 
-function MainCompanionApp() {
-  const [config, setConfig] = useState<AppConfig>({
-    wikiPath: "",
-    spotlightShortcut: "Alt+Space",
-    shortcuts: { ...DEFAULT_SHORTCUTS },
-    spotlightRegistered: true,
-    mode: "PVE",
-    characters: DEFAULT_CHARACTERS,
-    activeCharacterId: "PVE",
-  });
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("characters");
-  const [charMenuOpen, setCharMenuOpen] = useState(false);
-  const charMenuRef = useRef<HTMLDivElement | null>(null);
-  const [tab, setTab] = useState<MainTab>("wiki");
-  const [tacmapMounted, setTacmapMounted] = useState(false);
-  const [entries, setEntries] = useState<WikiEntryMeta[]>([]);
-  const [selectedWikiPath, setSelectedWikiPath] = useState<string | null>(null);
-  const [selectedStationId, setSelectedStationId] = useState<string>(
-    HIDEOUT_STATIONS[0].id,
+export interface LightboxImage {
+  src: string;
+  alt?: string;
+}
+
+const DEFAULT_CONFIG: AppConfig = {
+  wikiPath: "",
+  spotlightShortcut: "Alt+Space",
+  spotlightDisplay: "cursor",
+  updateChannel: "stable",
+  shortcuts: { ...DEFAULT_SHORTCUTS },
+  spotlightRegistered: true,
+  mode: "PVE",
+  characters: [...DEFAULT_CHARACTERS],
+  activeCharacterId: DEFAULT_CHARACTERS[0].id,
+};
+
+function BrandEmblem() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2.5L20.5 7.25V16.75L12 21.5L3.5 16.75V7.25L12 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 7L16 14.5H8L12 7Z"
+        fill="currentColor"
+        fillOpacity="0.9"
+      />
+    </svg>
   );
-  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
-  const [selectedFirearmCid, setSelectedFirearmCid] = useState<number | null>(null);
-  const [selectedBuildId, setSelectedBuildId] = useState<string | null>(null);
+}
+
+export function App() {
+  const isSpotlightWindow = window.location.hash === "#spotlight";
+  if (isSpotlightWindow) {
+    return <SpotlightApp standalone />;
+  }
+  return <MainApp />;
+}
+
+function MainApp() {
+  const gzw = useMemo(() => getGzw(), []);
+
+  const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
+  const [wikiEntries, setWikiEntries] = useState<WikiEntryMeta[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
-  const [weaponBuilds, setWeaponBuilds] = useState<WeaponBuild[]>(() => {
-    try {
-      const raw = window.localStorage.getItem("lamang_weapon_builds");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-  const [hideout, setHideout] = useState<HideoutState>(() =>
-    normalizeLoadedHideoutState(null),
+  const [hideoutState, setHideoutState] = useState<HideoutState>(() =>
+    createEmptyHideoutState(["PVE", "PVP"]),
   );
-  const [toast, setToast] = useState<ToastState | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-  const toastSeqRef = useRef(0);
-  const [updateState, setUpdateState] = useState<UpdateState>({
-    status: "idle",
-    currentVersion: "0.2.0-beta.2",
-    releaseUrl: "https://github.com/Frthec/Lamang-Companion/releases",
-    canAutoInstall: false,
-    isPackaged: false,
-    isPortable: false,
-  });
+  const [productionQuests, setProductionQuests] = useState<Record<string, string[]>>({});
+  const [weaponBuilds, setWeaponBuilds] = useState<WeaponBuild[]>([]);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
 
-  // Animated navigation indicator measurement
-  const navContainerRef = useRef<HTMLElement | null>(null);
-  const navBtnRefs = useRef<Partial<Record<MainTab, HTMLButtonElement | null>>>({});
-  const [navIndicator, setNavIndicator] = useState<{ left: number; width: number; ready: boolean }>({
-    left: 0,
-    width: 0,
-    ready: false,
-  });
+  const [activeTab, setActiveTab] = useState<MainTab>("wiki");
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<
+    "general" | "shortcuts" | "updates"
+  >("general");
+  const [inlineSpotlightOpen, setInlineSpotlightOpen] = useState(false);
 
-  const openSettingsAt = useCallback((section: SettingsSection = "characters") => {
-    setSettingsSection(section);
-    setSettingsOpen(true);
-  }, []);
+  // Cross-tab focus targets
+  const [selectedWikiPath, setSelectedWikiPath] = useState<string | null>(null);
+  const [focusStationId, setFocusStationId] = useState<string | null>(null);
+  const [focusRecipeId, setFocusRecipeId] = useState<string | null>(null);
+  const [focusFirearmCid, setFocusFirearmCid] = useState<number | null>(null);
+  const [focusBuildId, setFocusBuildId] = useState<string | null>(null);
 
+  // Lightbox & Toast state
+  const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+  const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const toastCounter = useRef(0);
+  const profileRef = useRef<HTMLDivElement | null>(null);
+
+  const pushToast = useCallback(
+    (message: string, tone: ToastNotice["tone"] = "default") => {
+      const id = ++toastCounter.current;
+      setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 2800);
+    },
+    [],
+  );
+
+  // Active character resolution
+  const characters: CharacterProfile[] =
+    config.characters && config.characters.length > 0
+      ? config.characters
+      : DEFAULT_CHARACTERS;
+
+  const activeCharacter: CharacterProfile = useMemo(() => {
+    return (
+      characters.find((c) => c.id === config.activeCharacterId) || characters[0]
+    );
+  }, [characters, config.activeCharacterId]);
+
+  const characterIdsKey = useMemo(
+    () => characters.map((c) => c.id).join("|"),
+    [characters],
+  );
+
+  // Initial data bootstrap
   useEffect(() => {
-    if (tab === "tacmap" && !tacmapMounted) {
-      setTacmapMounted(true);
-    }
-  }, [tab, tacmapMounted]);
-
-  // Close character menu on outside click or Escape
-  useEffect(() => {
-    if (!charMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (charMenuRef.current && !charMenuRef.current.contains(e.target as Node)) {
-        setCharMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCharMenuOpen(false);
-    };
-    window.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [charMenuOpen]);
-
-  const notify = useCallback((msg: string) => {
-    toastSeqRef.current += 1;
-    setToast({ id: toastSeqRef.current, message: msg });
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      toastTimerRef.current = null;
-      setToast(null);
-    }, 3200);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  const loadWorkspaceData = async (wikiPath: string, charIds?: string[]) => {
-    if (!wikiPath || !window.gzw) return;
-    const [scanned, td, ho, wb] = await Promise.all([
-      window.gzw.scanWiki(wikiPath),
-      window.gzw.loadTodos(wikiPath),
-      window.gzw.loadHideout(wikiPath),
-      window.gzw.loadWeaponBuilds ? window.gzw.loadWeaponBuilds(wikiPath) : Promise.resolve([]),
-    ]);
-    setEntries(scanned);
-    setTodos(td);
-    setHideout(normalizeLoadedHideoutState(ho, charIds));
-    if (Array.isArray(wb)) {
-      setWeaponBuilds(wb as WeaponBuild[]);
-    }
-  };
-
-  useEffect(() => {
-    if (!window.gzw) return;
-    window.gzw.getConfig().then((cfg) => {
+    let cancelled = false;
+    (async () => {
+      const cfg = await gzw.getConfig();
+      if (cancelled) return;
       setConfig(cfg);
-      if (cfg.wikiPath) loadWorkspaceData(cfg.wikiPath, (cfg.characters || DEFAULT_CHARACTERS).map((c) => c.id));
-    });
+      const charIds = (cfg.characters || DEFAULT_CHARACTERS).map((c) => c.id);
 
-    const unsubNav = window.gzw.onNavigate((target) => {
-      setTab(target.tab);
-      if (target.entryPath) setSelectedWikiPath(target.entryPath);
-      if (target.stationId) setSelectedStationId(target.stationId);
-      if (target.recipeId) setSelectedRecipeId(target.recipeId);
-      if (typeof target.firearmCid === "number") setSelectedFirearmCid(target.firearmCid);
-      if (target.buildId) setSelectedBuildId(target.buildId);
+      const [entries, loadedTodos, loadedHideout, loadedQuests, loadedBuilds, upd] =
+        await Promise.all([
+          gzw.scanWiki(cfg.wikiPath),
+          gzw.loadTodos(cfg.wikiPath),
+          gzw.loadHideout(cfg.wikiPath),
+          gzw.loadProductionQuests(cfg.wikiPath),
+          gzw.loadWeaponBuilds(cfg.wikiPath),
+          gzw.getUpdateState(),
+        ]);
+
+      if (cancelled) return;
+      setWikiEntries(entries);
+      setTodos(loadedTodos);
+      setHideoutState(normalizeLoadedHideoutState(loadedHideout, charIds));
+      setProductionQuests(loadedQuests || {});
+      setWeaponBuilds(Array.isArray(loadedBuilds) ? (loadedBuilds as WeaponBuild[]) : []);
+      setUpdateState(upd);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [gzw]);
+
+  // Rescan wiki if wikiPath changes
+  const prevWikiPathRef = useRef<string>("");
+  useEffect(() => {
+    if (!config.wikiPath || config.wikiPath === prevWikiPathRef.current) return;
+    prevWikiPathRef.current = config.wikiPath;
+    gzw.scanWiki(config.wikiPath).then((entries) => {
+      setWikiEntries(entries);
+    });
+  }, [config.wikiPath, gzw]);
+
+  // Live IPC listeners
+  useEffect(() => {
+    const charIds = characterIdsKey ? characterIdsKey.split("|") : ["PVE", "PVP"];
+    const unsubs = [
+      gzw.onConfigUpdated((nextCfg) => setConfig(nextCfg)),
+      gzw.onTodosUpdated((items) => setTodos(items)),
+      gzw.onHideoutUpdated((raw) =>
+        setHideoutState(normalizeLoadedHideoutState(raw, charIds)),
+      ),
+      gzw.onProductionQuestsUpdated((q) => setProductionQuests(q || {})),
+      gzw.onWeaponBuildsUpdated((b) =>
+        setWeaponBuilds(Array.isArray(b) ? (b as WeaponBuild[]) : []),
+      ),
+      gzw.onUpdateStatus((st) => setUpdateState(st)),
+      gzw.onNavigate((target) => {
+        applyNavigationTarget(target);
+      }),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gzw, characterIdsKey]);
+
+  const applyNavigationTarget = useCallback(
+    (target: SpotlightTarget) => {
       if (target.characterId) {
-        setConfig((c) => {
-          const matched = (c.characters || DEFAULT_CHARACTERS).find(
-            (ch) => ch.id === target.characterId,
-          );
-          return {
-            ...c,
-            activeCharacterId: target.characterId!,
-            mode: matched?.mode ?? c.mode,
-          };
+        setConfig((prev) => {
+          const found = prev.characters.find((c) => c.id === target.characterId);
+          if (!found) return prev;
+          gzw.setConfig({ activeCharacterId: found.id, mode: found.mode });
+          return { ...prev, activeCharacterId: found.id, mode: found.mode };
         });
       }
-    });
-    const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
-    const unsubHideout = window.gzw.onHideoutUpdated((next) =>
-      setHideout(normalizeLoadedHideoutState(next)),
-    );
-    const unsubWeaponBuilds = window.gzw.onWeaponBuildsUpdated
-      ? window.gzw.onWeaponBuildsUpdated((next) => {
-          if (Array.isArray(next)) setWeaponBuilds(next as WeaponBuild[]);
-        })
-      : () => {};
-
-    const unsubCfg = window.gzw.onConfigUpdated((cfg) => setConfig(cfg));
-    window.gzw.getUpdateState?.().then((st) => st && setUpdateState(st)).catch(() => {});
-    const unsubUpdate = window.gzw.onUpdateStatus
-      ? window.gzw.onUpdateStatus((st) => setUpdateState(st))
-      : () => {};
-    return () => {
-      unsubNav();
-      unsubTodos();
-      unsubHideout();
-      unsubWeaponBuilds();
-      unsubCfg();
-      unsubUpdate();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (settingsOpen) return;
-      if (document.querySelector(".modal-backdrop, .lightbox")) return;
-      if (isEditableEventTarget(e.target) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        return;
+      setActiveTab(target.tab);
+      if (target.entryPath) {
+        setSelectedWikiPath(target.entryPath);
       }
-      const sc = config.shortcuts || DEFAULT_SHORTCUTS;
-      if (matchesShortcut(e, sc.spotlightLocal)) {
-        e.preventDefault();
-        window.gzw?.toggleSpotlight();
-      } else if (matchesShortcut(e, sc.tabWiki)) {
-        e.preventDefault();
-        setTab("wiki");
-      } else if (matchesShortcut(e, sc.tabHideout)) {
-        e.preventDefault();
-        setTab("hideout");
-      } else if (matchesShortcut(e, sc.tabTodo)) {
-        e.preventDefault();
-        setTab("todo");
-      } else if (matchesShortcut(e, sc.tabTacmap)) {
-        e.preventDefault();
-        setTab("tacmap");
-      } else if (matchesShortcut(e, sc.tabProduction || DEFAULT_SHORTCUTS.tabProduction)) {
-        e.preventDefault();
-        setTab("production");
-      } else if (matchesShortcut(e, sc.tabArmory || DEFAULT_SHORTCUTS.tabArmory)) {
-        e.preventDefault();
-        setTab("armory");
-      } else if (matchesShortcut(e, sc.toggleMode)) {
-        e.preventDefault();
-        handleCycleCharacter();
-      } else if (matchesShortcut(e, sc.openSettings)) {
-        e.preventDefault();
-        openSettingsAt("characters");
+      if (target.stationId) {
+        setFocusStationId(target.stationId);
       }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [config.shortcuts, config.characters, config.activeCharacterId, settingsOpen, openSettingsAt]);
+      if (target.recipeId) {
+        setFocusRecipeId(target.recipeId);
+      }
+      if (typeof target.firearmCid === "number") {
+        setFocusFirearmCid(target.firearmCid);
+      }
+      if (target.buildId) {
+        setFocusBuildId(target.buildId);
+      }
+    },
+    [gzw],
+  );
 
+  // Persist helpers
+  const persistConfig = useCallback(
+    async (partial: Partial<AppConfig>) => {
+      const updated = await gzw.setConfig(partial);
+      setConfig(updated);
+      return updated;
+    },
+    [gzw],
+  );
+
+  const persistTodos = useCallback(
+    (nextItems: TodoItem[]) => {
+      setTodos(nextItems);
+      gzw.saveTodos(config.wikiPath, nextItems);
+    },
+    [gzw, config.wikiPath],
+  );
+
+  const persistHideout = useCallback(
+    (nextState: HideoutState) => {
+      setHideoutState(nextState);
+      gzw.saveHideout(config.wikiPath, nextState);
+    },
+    [gzw, config.wikiPath],
+  );
+
+  const persistProductionQuests = useCallback(
+    (nextState: Record<string, string[]>) => {
+      setProductionQuests(nextState);
+      gzw.saveProductionQuests(config.wikiPath, nextState);
+    },
+    [gzw, config.wikiPath],
+  );
+
+  const persistWeaponBuilds = useCallback(
+    (nextBuilds: WeaponBuild[]) => {
+      setWeaponBuilds(nextBuilds);
+      gzw.saveWeaponBuilds(config.wikiPath, nextBuilds);
+    },
+    [gzw, config.wikiPath],
+  );
+
+  // Wiki lookup index for cross-links from Hideout / Production / Todo / Armory
   const wikiByName = useMemo(() => {
     const map = new Map<string, WikiEntryMeta>();
-    for (const e of entries) map.set(e.name.toLowerCase(), e);
-    return map;
-  }, [entries]);
-
-  const wikiByRelPath = useMemo(() => {
-    const map = new Map<string, WikiEntryMeta>();
-    for (const e of entries) map.set(e.relativePath, e);
-    return map;
-  }, [entries]);
-
-  const characters = config.characters?.length ? config.characters : DEFAULT_CHARACTERS;
-  const activeChar =
-    characters.find((c) => c.id === config.activeCharacterId) ?? characters[0];
-
-  const openTodoCount = useMemo(
-    () =>
-      todos.filter((t) => !t.done && getTodoCharacterId(t) === activeChar.id).length,
-    [todos, activeChar.id],
-  );
-
-  // Measure sliding indicator whenever active tab or badge counts change
-  const updateNavIndicator = useCallback(() => {
-    const btn = navBtnRefs.current[tab];
-    if (!btn) return;
-    setNavIndicator({
-      left: btn.offsetLeft,
-      width: btn.offsetWidth,
-      ready: true,
-    });
-  }, [tab]);
-
-  useLayoutEffect(() => {
-    updateNavIndicator();
-  }, [updateNavIndicator, openTodoCount, weaponBuilds.length]);
-
-  useEffect(() => {
-    const navEl = navContainerRef.current;
-    if (!navEl) return;
-    const ro = new ResizeObserver(() => updateNavIndicator());
-    ro.observe(navEl);
-    window.addEventListener("resize", updateNavIndicator);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", updateNavIndicator);
-    };
-  }, [updateNavIndicator]);
-
-  const handleSelectCharacter = async (charId: string) => {
-    const chosen = characters.find((c) => c.id === charId) ?? characters[0];
-    setCharMenuOpen(false);
-    if (!window.gzw) {
-      setConfig((c) => ({ ...c, activeCharacterId: chosen.id, mode: chosen.mode }));
-      return;
-    }
-    const updated = await window.gzw.setConfig({
-      activeCharacterId: chosen.id,
-      mode: chosen.mode,
-    });
-    setConfig(updated);
-  };
-
-  const handleCycleCharacter = async () => {
-    if (characters.length <= 1) return;
-    const idx = characters.findIndex((c) => c.id === activeChar.id);
-    const next = characters[(idx + 1) % characters.length];
-    await handleSelectCharacter(next.id);
-    notify(`Personnage actif : ${next.name} (${next.mode})`);
-  };
-
-  const handleUpdateCharacters = async (
-    nextChars: CharacterProfile[],
-    nextActiveId?: string,
-  ) => {
-    const clean = nextChars.slice(0, 4);
-    const activeId =
-      nextActiveId && clean.some((c) => c.id === nextActiveId)
-        ? nextActiveId
-        : clean.some((c) => c.id === config.activeCharacterId)
-          ? config.activeCharacterId
-          : clean[0].id;
-    const activeObj = clean.find((c) => c.id === activeId) ?? clean[0];
-    const updated = await window.gzw.setConfig({
-      characters: clean,
-      activeCharacterId: activeId,
-      mode: activeObj.mode,
-    });
-    setConfig(updated);
-    setHideout((prev) =>
-      normalizeLoadedHideoutState(prev, clean.map((c) => c.id)),
-    );
-  };
-
-  const handleUpdateSpotlightDisplay = async (displayId: string) => {
-    const updated = await window.gzw.setConfig({ spotlightDisplay: displayId });
-    setConfig(updated);
-    notify("Écran du Spotlight mis à jour !");
-  };
-
-  const handleUpdateChannel = async (channel: "stable" | "prerelease") => {
-    const updated = await window.gzw.setConfig({ updateChannel: channel });
-    setConfig(updated);
-    notify(
-      channel === "prerelease"
-        ? "Canal de mise à jour : Pré-release (bêta)"
-        : "Canal de mise à jour : Release (stable)",
-    );
-    window.gzw.checkForUpdates?.().catch(() => {});
-  };
-
-  const handleUpdateShortcuts = async (nextShortcuts: AppShortcuts) => {
-    const updated = await window.gzw.setConfig({
-      spotlightShortcut: nextShortcuts.spotlightGlobal,
-      shortcuts: nextShortcuts,
-    });
-    setConfig(updated);
-    if (updated.spotlightRegistered === false) {
-      notify(
-        `Raccourci sauvegardé (${nextShortcuts.spotlightGlobal} bloqué par l'OS / Wayland)`,
-      );
-    } else {
-      notify("Raccourcis clavier mis à jour !");
-    }
-  };
-
-  const handleSaveTodos = async (next: TodoItem[]) => {
-    setTodos(next);
-    if (config.wikiPath) {
-      await window.gzw.saveTodos(config.wikiPath, next);
-    }
-  };
-
-  const handleSaveHideout = async (next: HideoutState) => {
-    setHideout(next);
-    if (config.wikiPath) {
-      await window.gzw?.saveHideout(config.wikiPath, next);
-    }
-  };
-
-  const handleSaveWeaponBuilds = async (next: WeaponBuild[]) => {
-    setWeaponBuilds(next);
-    try {
-      window.localStorage.setItem("lamang_weapon_builds", JSON.stringify(next));
-    } catch {
-      // ignore storage quota
-    }
-    if (window.gzw?.saveWeaponBuilds) {
-      await window.gzw.saveWeaponBuilds(config.wikiPath, next);
-    }
-  };
-
-  const handleAddWikiEntryToTodo = (entry: WikiEntryMeta) => {
-    const item: TodoItem = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      title: entry.name,
-      mode: activeChar.mode,
-      characterId: activeChar.id,
-      current: 0,
-      target: 1,
-      done: false,
-      relativeEntryPath: entry.relativePath,
-      category: entry.category,
-      createdAt: Date.now(),
-    };
-    const { merged } = mergeDuplicateTodos([item, ...todos]);
-    handleSaveTodos(merged);
-    notify(`Ajouté à la To-Do (${activeChar.name}) : ${entry.name}`);
-  };
-
-  const handlePushStationToTodo = (station: HideoutStationDef) => {
-    const charHo = hideout[activeChar.id] ?? createEmptyCharacterHideout();
-    const prog = charHo[station.id] ?? { level: 0, collected: {} };
-    const { updated, touchedCount } = buildMergedTodosFromStations(
-      todos,
-      [{ station, prog }],
-      activeChar,
-      wikiByName,
-    );
-    if (touchedCount === 0) {
-      notify("Aucun matériau manquant à ajouter");
-      return;
-    }
-    handleSaveTodos(updated);
-    notify(`${touchedCount} matériau(x) regroupé(s) dans la To-Do (${activeChar.name})`);
-  };
-
-  const handlePushAllToTodo = () => {
-    const charHo = hideout[activeChar.id] ?? createEmptyCharacterHideout();
-    const batch = HIDEOUT_STATIONS.map((station) => ({
-      station,
-      prog: charHo[station.id] ?? { level: 0, collected: {} },
-    }));
-    const { updated, touchedCount } = buildMergedTodosFromStations(
-      todos,
-      batch,
-      activeChar,
-      wikiByName,
-    );
-    if (touchedCount === 0) {
-      notify(`Aucun matériau manquant pour ${activeChar.name}`);
-      return;
-    }
-    handleSaveTodos(updated);
-    notify(`Tous les manquants regroupés dans la To-Do (${activeChar.name})`);
-  };
-
-  const handlePushTotalsToTodo = (
-    label: string,
-    items: { item: string; enName?: string; qty: number }[],
-  ) => {
-    if (items.length === 0) {
-      notify(`Aucun matériau à ajouter pour ${label}`);
-      return;
-    }
-    const updated = [...todos];
-    for (const req of items) {
-      const normTitle = normalizeHideoutItemName(req.item);
-      const wikiMatch =
-        wikiByName.get(normTitle.toLowerCase()) ??
-        (req.enName ? wikiByName.get(req.enName.toLowerCase()) : undefined);
-
-      const existingIdx = updated.findIndex(
-        (t) =>
-          !t.done &&
-          getTodoCharacterId(t) === activeChar.id &&
-          (normalizeHideoutItemName(t.title).toLowerCase() === normTitle.toLowerCase() ||
-            (req.enName
-              ? normalizeHideoutItemName(t.title).toLowerCase() === req.enName.toLowerCase()
-              : false)),
-      );
-
-      if (existingIdx >= 0) {
-        const prev = updated[existingIdx];
-        const nextSources: Record<string, number> = {
-          ...(prev.sources ??
-            (prev.note && prev.note !== label
-              ? { [prev.note]: prev.target }
-              : !prev.note
-                ? { Manuel: prev.target }
-                : {})),
-          [label]: req.qty,
-        };
-        const nextTarget = Object.values(nextSources).reduce((sum, v) => sum + v, 0);
-        const nextCurrent = Math.min(prev.current, nextTarget);
-        updated[existingIdx] = {
-          ...prev,
-          title: normTitle,
-          current: nextCurrent,
-          target: nextTarget,
-          done: nextCurrent >= nextTarget,
-          sources: nextSources,
-          note: formatSourcesNote(nextSources),
-          relativeEntryPath: prev.relativeEntryPath ?? wikiMatch?.relativePath,
-          category: prev.category ?? wikiMatch?.category ?? "Repère",
-        };
-      } else {
-        const initialSources = { [label]: req.qty };
-        updated.unshift({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          title: normTitle,
-          mode: activeChar.mode,
-          characterId: activeChar.id,
-          current: 0,
-          target: req.qty,
-          done: false,
-          sources: initialSources,
-          note: formatSourcesNote(initialSources),
-          relativeEntryPath: wikiMatch?.relativePath,
-          category: wikiMatch?.category ?? "Repère",
-          createdAt: Date.now(),
-        });
+    for (const e of wikiEntries) {
+      map.set(e.name.toLowerCase(), e);
+      if (e.frenchTitle) {
+        map.set(e.frenchTitle.toLowerCase(), e);
       }
     }
-    handleSaveTodos(updated);
-    notify(`${items.length} matériau(x) ajouté(s) depuis « ${label} » (${activeChar.name})`);
-  };
+    return map;
+  }, [wikiEntries]);
 
-  const sc = config.shortcuts || DEFAULT_SHORTCUTS;
+  const openWikiByQuery = useCallback(
+    (nameOrPath: string) => {
+      const lower = nameOrPath.toLowerCase().trim();
+      const byExactPath = wikiEntries.find(
+        (e) =>
+          e.relativePath.toLowerCase() === lower ||
+          e.relativePath.toLowerCase() === `${lower}.md`,
+      );
+      const match =
+        byExactPath ||
+        wikiByName.get(lower) ||
+        wikiEntries.find(
+          (e) =>
+            e.name.toLowerCase().includes(lower) ||
+            (e.frenchTitle && e.frenchTitle.toLowerCase().includes(lower)),
+        );
+      if (match) {
+        setSelectedWikiPath(match.relativePath);
+        setActiveTab("wiki");
+      } else {
+        pushToast(`Fiche Wiki introuvable : « ${nameOrPath} »`, "error");
+      }
+    },
+    [wikiEntries, wikiByName, pushToast],
+  );
+
+  // Add item helper for Wiki / Production / Armory -> To-Do
+  const addItemsToTodo = useCallback(
+    (
+      newEntries: {
+        title: string;
+        qty: number;
+        sourceLabel?: string;
+        category?: string;
+        relativeEntryPath?: string;
+      }[],
+    ) => {
+      const next = [...todos];
+      let addedCount = 0;
+
+      for (const entry of newEntries) {
+        const cleanTitle = entry.title.trim();
+        if (!cleanTitle || entry.qty <= 0) continue;
+        const idx = next.findIndex(
+          (t) =>
+            !t.done &&
+            getTodoCharacterId(t) === activeCharacter.id &&
+            t.title.toLowerCase() === cleanTitle.toLowerCase(),
+        );
+        if (idx >= 0) {
+          const prev = next[idx];
+          const srcKey = entry.sourceLabel || "Manuel";
+          const nextSources = {
+            ...(prev.sources ?? (prev.note ? { [prev.note]: prev.target } : {})),
+          };
+          nextSources[srcKey] = (nextSources[srcKey] || 0) + entry.qty;
+          const nextTarget = prev.target + entry.qty;
+          next[idx] = {
+            ...prev,
+            target: nextTarget,
+            sources: nextSources,
+            note: Object.entries(nextSources)
+              .map(([k, v]) => `${k} (×${v})`)
+              .join(" • "),
+            relativeEntryPath: prev.relativeEntryPath ?? entry.relativeEntryPath,
+          };
+        } else {
+          const srcKey = entry.sourceLabel;
+          next.unshift({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            title: cleanTitle,
+            mode: activeCharacter.mode,
+            characterId: activeCharacter.id,
+            current: 0,
+            target: entry.qty,
+            done: false,
+            sources: srcKey ? { [srcKey]: entry.qty } : undefined,
+            note: srcKey ? `${srcKey} (×${entry.qty})` : undefined,
+            category: entry.category,
+            relativeEntryPath: entry.relativeEntryPath,
+            createdAt: Date.now(),
+          });
+        }
+        addedCount++;
+      }
+
+      if (addedCount > 0) {
+        persistTodos(next);
+        pushToast(
+          addedCount === 1
+            ? `Ajouté à la To-Do de ${activeCharacter.name}`
+            : `${addedCount} éléments ajoutés à la To-Do de ${activeCharacter.name}`,
+          "success",
+        );
+      }
+    },
+    [todos, activeCharacter, persistTodos, pushToast],
+  );
+
+  // Switch character
+  const selectCharacter = useCallback(
+    (char: CharacterProfile) => {
+      setProfileMenuOpen(false);
+      persistConfig({ activeCharacterId: char.id, mode: char.mode });
+      pushToast(`Profil actif : ${char.name} (${char.mode})`);
+    },
+    [persistConfig, pushToast],
+  );
+
+  const cycleCharacter = useCallback(() => {
+    if (characters.length <= 1) return;
+    const idx = characters.findIndex((c) => c.id === activeCharacter.id);
+    const nextChar = characters[(idx + 1) % characters.length];
+    selectCharacter(nextChar);
+  }, [characters, activeCharacter.id, selectCharacter]);
+
+  // Close profile popover on outside click
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [profileMenuOpen]);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const shortcuts = config.shortcuts || DEFAULT_SHORTCUTS;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (lightbox) {
+          setLightbox(null);
+          return;
+        }
+        if (inlineSpotlightOpen) {
+          setInlineSpotlightOpen(false);
+          return;
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          return;
+        }
+        if (profileMenuOpen) {
+          setProfileMenuOpen(false);
+          return;
+        }
+      }
+
+      if (matchesShortcut(e, shortcuts.spotlightLocal)) {
+        e.preventDefault();
+        setInlineSpotlightOpen((v) => !v);
+        return;
+      }
+      if (matchesShortcut(e, shortcuts.openSettings)) {
+        e.preventDefault();
+        setSettingsInitialSection("general");
+        setSettingsOpen((v) => !v);
+        return;
+      }
+
+      if (isEditableEventTarget(e.target)) return;
+
+      if (matchesShortcut(e, shortcuts.tabWiki)) {
+        e.preventDefault();
+        setActiveTab("wiki");
+      } else if (matchesShortcut(e, shortcuts.tabHideout)) {
+        e.preventDefault();
+        setActiveTab("hideout");
+      } else if (matchesShortcut(e, shortcuts.tabTodo)) {
+        e.preventDefault();
+        setActiveTab("todo");
+      } else if (matchesShortcut(e, shortcuts.tabTacmap)) {
+        e.preventDefault();
+        setActiveTab("tacmap");
+      } else if (matchesShortcut(e, shortcuts.tabProduction)) {
+        e.preventDefault();
+        setActiveTab("production");
+      } else if (matchesShortcut(e, shortcuts.tabArmory)) {
+        e.preventDefault();
+        setActiveTab("armory");
+      } else if (matchesShortcut(e, shortcuts.toggleMode)) {
+        e.preventDefault();
+        cycleCharacter();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    config.shortcuts,
+    lightbox,
+    inlineSpotlightOpen,
+    settingsOpen,
+    profileMenuOpen,
+    cycleCharacter,
+  ]);
+
+  // Pending To-Do count for active character
+  const activeTodoPendingCount = useMemo(
+    () =>
+      todos.filter(
+        (t) => !t.done && getTodoCharacterId(t) === activeCharacter.id,
+      ).length,
+    [todos, activeCharacter.id],
+  );
 
   const navItems: {
     id: MainTab;
     label: string;
-    icon: ReactNode;
+    icon: React.ReactNode;
     shortcut: string;
     badge?: number;
   }[] = [
-    { id: "wiki", label: "Wiki", icon: <BookOpen size={15} />, shortcut: sc.tabWiki },
-    { id: "hideout", label: "Repère", icon: <Hammer size={15} />, shortcut: sc.tabHideout },
+    {
+      id: "wiki",
+      label: "Wiki",
+      icon: <BookOpen size={17} />,
+      shortcut: config.shortcuts.tabWiki,
+    },
+    {
+      id: "hideout",
+      label: "Repère",
+      icon: <Hammer size={17} />,
+      shortcut: config.shortcuts.tabHideout,
+    },
     {
       id: "production",
       label: "Production",
-      icon: <FlaskConical size={15} />,
-      shortcut: sc.tabProduction || DEFAULT_SHORTCUTS.tabProduction,
+      icon: <FlaskConical size={17} />,
+      shortcut: config.shortcuts.tabProduction,
     },
     {
       id: "armory",
       label: "Armurerie",
-      icon: <Wrench size={15} />,
-      shortcut: sc.tabArmory || DEFAULT_SHORTCUTS.tabArmory,
-      badge: weaponBuilds.length > 0 ? weaponBuilds.length : undefined,
+      icon: <Crosshair size={17} />,
+      shortcut: config.shortcuts.tabArmory,
     },
     {
       id: "todo",
       label: "To-Do",
-      icon: <CheckSquare size={15} />,
-      shortcut: sc.tabTodo,
-      badge: openTodoCount > 0 ? openTodoCount : undefined,
+      icon: <CheckSquare size={17} />,
+      shortcut: config.shortcuts.tabTodo,
+      badge: activeTodoPendingCount,
     },
-    { id: "tacmap", label: "TacMap", icon: <MapIcon size={15} />, shortcut: sc.tabTacmap },
+    {
+      id: "tacmap",
+      label: "TacMap",
+      icon: <MapIcon size={17} />,
+      shortcut: config.shortcuts.tabTacmap,
+    },
   ];
 
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="brand" title="Lamang Companion — Gray Zone Warfare">
-            <span className="brand-mark">
-              <Crosshair size={16} />
-            </span>
-            <span className="brand-text">
-              <span className="brand-name">LAMANG</span>
-              <span className="brand-sub">Companion</span>
-            </span>
-          </div>
+  const hasUpdateNotice =
+    updateState &&
+    (updateState.status === "available" ||
+      updateState.status === "downloading" ||
+      updateState.status === "downloaded");
 
-          <nav className="nav-tabs" ref={navContainerRef} aria-label="Navigation principale">
-            {navIndicator.ready && (
-              <div
-                className="nav-indicator"
-                style={{
-                  transform: `translateX(${navIndicator.left}px)`,
-                  width: navIndicator.width,
-                }}
-              />
+  return (
+    <div className="shell">
+      {/* Left Navigation Rail */}
+      <aside className={`nav-rail ${railCollapsed ? "collapsed" : ""}`}>
+        <div className="brand-bar">
+          <div className="brand-lockup" title="Lamang Companion">
+            <div className="brand-mark">
+              <BrandEmblem />
+            </div>
+            {!railCollapsed && (
+              <div className="brand-text">
+                <span className="brand-name">Lamang</span>
+                <span className="brand-sub">
+                  v{updateState?.currentVersion || "0.2.0"}
+                </span>
+              </div>
             )}
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                ref={(el) => {
-                  navBtnRefs.current[item.id] = el;
-                }}
-                id={`nav-tab-${item.id}`}
-                className={`nav-tab ${tab === item.id ? "active" : ""}`}
-                title={`${item.label} (${item.shortcut})`}
-                onClick={() => setTab(item.id)}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {item.badge !== undefined && (
-                  <span className="badge-pill">{item.badge}</span>
-                )}
-              </button>
-            ))}
-          </nav>
+          </div>
+          <button
+            className="rail-collapse-btn"
+            onClick={() => setRailCollapsed((c) => !c)}
+            title={railCollapsed ? "Déplier la barre" : "Réduire la barre"}
+            aria-label={railCollapsed ? "Déplier la barre" : "Réduire la barre"}
+          >
+            {railCollapsed ? (
+              <PanelLeftOpen size={15} />
+            ) : (
+              <PanelLeftClose size={15} />
+            )}
+          </button>
         </div>
 
-        <div className="topbar-right">
-          {/* Interactive Character Switcher */}
-          <div
-            className={`char-switcher ${charMenuOpen ? "open" : ""}`}
-            ref={charMenuRef}
-          >
+        {/* Quick Spotlight Command Trigger */}
+        <button
+          className="cmd-trigger"
+          onClick={() => setInlineSpotlightOpen(true)}
+          title={`Recherche rapide (${config.shortcuts.spotlightLocal})`}
+        >
+          <Search size={14} />
+          {!railCollapsed && (
+            <>
+              <span className="cmd-trigger-label">Rechercher...</span>
+              <span className="kbd">{config.shortcuts.spotlightLocal}</span>
+            </>
+          )}
+        </button>
+
+        {!railCollapsed && <div className="nav-section-label">Espaces</div>}
+
+        <nav className="nav-list" aria-label="Navigation principale">
+          {navItems.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                className={`nav-item ${isActive ? "active" : ""}`}
+                onClick={() => setActiveTab(item.id)}
+                title={`${item.label} (${item.shortcut})`}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                {!railCollapsed && (
+                  <>
+                    <span className="nav-label">{item.label}</span>
+                    {typeof item.badge === "number" && item.badge > 0 && (
+                      <span className="nav-badge">{item.badge}</span>
+                    )}
+                  </>
+                )}
+                {railCollapsed &&
+                  typeof item.badge === "number" &&
+                  item.badge > 0 && <span className="nav-badge-dot" />}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Rail Footer: Update notice, Active Character Switcher, Settings */}
+        <div className="rail-footer">
+          {hasUpdateNotice && (
             <button
-              id="character-switcher-btn"
-              type="button"
-              className="char-trigger"
-              title={`Changer de personnage (${sc.toggleMode})`}
-              onClick={() => setCharMenuOpen((v) => !v)}
+              className="update-pill"
+              onClick={() => {
+                setSettingsInitialSection("updates");
+                setSettingsOpen(true);
+              }}
+              title={updateState.message || "Mise à jour disponible"}
             >
-              <span className={`tag ${activeChar.mode === "PVE" ? "tag-green" : "tag-red"}`}>
-                {activeChar.mode}
-              </span>
-              <span>{activeChar.name}</span>
-              {activeChar.faction && (
-                <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500 }}>
-                  • {activeChar.faction}
+              <Download size={14} style={{ flexShrink: 0 }} />
+              {!railCollapsed && (
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {updateState.status === "downloaded"
+                    ? "Installer la MÀJ"
+                    : updateState.status === "downloading"
+                      ? `MÀJ ${updateState.progress ?? 0}%`
+                      : `v${updateState.latestVersion} dispo`}
                 </span>
               )}
-              <ChevronDown size={14} className="char-trigger-chevron" />
+            </button>
+          )}
+
+          <div className="profile-switcher-wrap" ref={profileRef}>
+            <button
+              className="profile-card-btn"
+              onClick={() => setProfileMenuOpen((o) => !o)}
+              title={`Profil actif : ${activeCharacter.name} (${activeCharacter.mode}) — ${config.shortcuts.toggleMode} pour basculer`}
+            >
+              <div
+                className={`profile-avatar ${
+                  activeCharacter.mode === "PVP" ? "pvp" : "pve"
+                }`}
+              >
+                {activeCharacter.name.slice(0, 2).toUpperCase()}
+              </div>
+              {!railCollapsed && (
+                <>
+                  <div className="profile-meta">
+                    <span className="profile-name">{activeCharacter.name}</span>
+                    <span className="profile-sub">
+                      <span>{activeCharacter.mode}</span>
+                      {activeCharacter.faction && (
+                        <>
+                          <span>•</span>
+                          <span>{activeCharacter.faction}</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <ChevronDown size={14} style={{ color: "var(--text-muted)" }} />
+                </>
+              )}
             </button>
 
-            {charMenuOpen && (
-              <div className="char-popover" role="menu">
-                <div className="char-popover-header">
-                  <span>Personnages ({characters.length}/4)</span>
-                  <kbd className="kbd">{sc.toggleMode}</kbd>
+            {profileMenuOpen && (
+              <div className="profile-popover">
+                <div className="profile-popover-title">
+                  <span>Profils opérateur</span>
+                  <span className="kbd">{config.shortcuts.toggleMode}</span>
                 </div>
-                {characters.map((c) => {
-                  const isActive = c.id === activeChar.id;
+                {characters.map((ch) => {
+                  const isCurrent = ch.id === activeCharacter.id;
                   return (
                     <button
-                      key={c.id}
-                      type="button"
-                      className={`char-option ${isActive ? "active" : ""}`}
-                      onClick={() => handleSelectCharacter(c.id)}
+                      key={ch.id}
+                      className={`profile-option ${isCurrent ? "active" : ""}`}
+                      onClick={() => selectCharacter(ch)}
                     >
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        <span className={`tag ${c.mode === "PVE" ? "tag-green" : "tag-red"}`}>
-                          {c.mode}
-                        </span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-strong)" }}>
-                            {c.name}
-                          </div>
-                          {c.faction && (
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                              Faction : {c.faction}
-                            </div>
-                          )}
-                        </div>
+                      <div
+                        className={`profile-avatar ${
+                          ch.mode === "PVP" ? "pvp" : "pve"
+                        }`}
+                      >
+                        {ch.name.slice(0, 2).toUpperCase()}
                       </div>
-                      {isActive && <Check size={15} color="var(--accent-hover)" />}
+                      <div className="profile-meta">
+                        <span className="profile-name">{ch.name}</span>
+                        <span className="profile-sub">
+                          {ch.mode}
+                          {ch.faction ? ` • ${ch.faction}` : ""}
+                        </span>
+                      </div>
+                      {isCurrent && (
+                        <Check size={14} style={{ color: "var(--accent)" }} />
+                      )}
                     </button>
                   );
                 })}
-                <div className="char-option-footer">
+                <div className="profile-popover-footer">
                   <button
-                    type="button"
-                    className="btn btn-sm"
-                    style={{ width: "100%" }}
+                    className="btn btn-ghost btn-sm"
+                    style={{ width: "100%", justifyContent: "flex-start" }}
                     onClick={() => {
-                      setCharMenuOpen(false);
-                      openSettingsAt("characters");
+                      setProfileMenuOpen(false);
+                      setSettingsInitialSection("general");
+                      setSettingsOpen(true);
                     }}
                   >
-                    <Users size={13} /> Gérer les personnages
+                    <Users size={13} />
+                    Gérer les profils
                   </button>
                 </div>
               </div>
@@ -706,185 +753,182 @@ function MainCompanionApp() {
           </div>
 
           <button
-            id="spotlight-trigger-btn"
-            className="spotlight-trigger"
-            title={`Ouvrir le Spotlight flottant (${sc.spotlightGlobal} ou ${sc.spotlightLocal})`}
-            onClick={() => window.gzw?.toggleSpotlight()}
-          >
-            <Search size={14} color="var(--accent)" />
-            <span>Spotlight</span>
-            <kbd className="kbd">{sc.spotlightLocal}</kbd>
-          </button>
-
-          <button
-            id="update-check-btn"
-            className={`btn ${
-              updateState.status === "downloaded"
-                ? "btn-green"
-                : updateState.status === "available" || updateState.status === "downloading"
-                  ? "btn-accent"
-                  : ""
-            }`}
-            disabled={updateState.status === "checking" || updateState.status === "downloading"}
-            title={
-              updateState.status === "downloaded"
-                ? "Mise à jour téléchargée — cliquer pour redémarrer et installer"
-                : updateState.status === "available"
-                  ? `Nouvelle version v${updateState.latestVersion || ""} disponible — cliquer pour télécharger`
-                  : updateState.status === "downloading"
-                    ? `Téléchargement en cours (${updateState.progress || 0} %)`
-                    : `Vérifier les mises à jour sur GitHub (v${updateState.currentVersion})`
-            }
-            onClick={async () => {
-              if (updateState.status === "downloaded") {
-                window.gzw?.installUpdate();
-              } else if (updateState.status === "available") {
-                openSettingsAt("updates");
-              } else {
-                notify("Vérification des mises à jour...");
-                const res = await window.gzw?.checkForUpdates();
-                if (res?.message) notify(res.message);
-              }
+            className="nav-item"
+            onClick={() => {
+              setSettingsInitialSection("general");
+              setSettingsOpen(true);
             }}
+            title={`Paramètres (${config.shortcuts.openSettings})`}
           >
-            {updateState.status === "available" ||
-            updateState.status === "downloaded" ||
-            updateState.status === "downloading" ? (
-              <Download size={14} />
-            ) : (
-              <RefreshCw
-                size={14}
-                className={updateState.status === "checking" ? "spin" : ""}
-              />
+            <span className="nav-icon">
+              <Settings size={17} />
+            </span>
+            {!railCollapsed && (
+              <>
+                <span className="nav-label">Paramètres</span>
+                <span className="kbd">{config.shortcuts.openSettings}</span>
+              </>
             )}
-            {updateState.status === "checking"
-              ? "Vérif..."
-              : updateState.status === "downloading"
-                ? `${updateState.progress || 0}%`
-                : updateState.status === "downloaded"
-                  ? "Installer MAJ"
-                  : updateState.status === "available"
-                    ? `MAJ v${updateState.latestVersion || ""}`
-                    : "MAJ"}
-          </button>
-
-          <button
-            id="open-settings-btn"
-            className="btn btn-icon"
-            title={`Paramètres & Raccourcis (${sc.openSettings})`}
-            aria-label="Ouvrir les paramètres"
-            onClick={() => openSettingsAt("characters")}
-          >
-            <Settings size={15} />
           </button>
         </div>
-      </header>
+      </aside>
 
-      <main className="main-area">
-        <div className={`tab-pane ${tab !== "wiki" ? "hidden" : ""}`}>
+      {/* Main Content Stage */}
+      <main className="shell-main">
+        {activeTab === "wiki" && (
           <WikiTab
-            entries={entries}
+            entries={wikiEntries}
             selectedPath={selectedWikiPath}
-            onSelectEntry={(e) => setSelectedWikiPath(e.relativePath)}
-            onAddEntryToTodo={handleAddWikiEntryToTodo}
-            wikiPath={config.wikiPath}
-            activeChar={activeChar}
+            onSelectPath={setSelectedWikiPath}
+            onAddTodo={(title, category, relPath) =>
+              addItemsToTodo([
+                {
+                  title,
+                  qty: 1,
+                  sourceLabel: "Wiki",
+                  category,
+                  relativeEntryPath: relPath,
+                },
+              ])
+            }
+            onOpenLightbox={setLightbox}
+            onToast={pushToast}
           />
-        </div>
+        )}
 
-        <div className={`tab-pane ${tab !== "hideout" ? "hidden" : ""}`}>
+        {activeTab === "hideout" && (
           <HideoutTab
-            hideout={hideout}
-            activeChar={activeChar}
-            selectedStationId={selectedStationId}
-            onSelectStation={setSelectedStationId}
-            onSaveHideout={handleSaveHideout}
-            onPushStationToTodo={handlePushStationToTodo}
-            onPushAllToTodo={handlePushAllToTodo}
-            onPushTotalsToTodo={handlePushTotalsToTodo}
-            wikiByName={wikiByName}
-            onOpenWikiEntry={(e) => {
-              setSelectedWikiPath(e.relativePath);
-              setTab("wiki");
-            }}
-            notify={notify}
-          />
-        </div>
-
-        <div className={`tab-pane ${tab !== "production" ? "hidden" : ""}`}>
-          <ProductionTab
-            hideout={hideout}
-            activeChar={activeChar}
-            wikiPath={config.wikiPath}
-            wikiByName={wikiByName}
-            selectedRecipeId={selectedRecipeId}
-            onOpenWikiEntry={(e) => {
-              setSelectedWikiPath(e.relativePath);
-              setTab("wiki");
-            }}
-            onPushRecipeToTodo={handlePushTotalsToTodo}
-          />
-        </div>
-
-        <div className={`tab-pane ${tab !== "armory" ? "hidden" : ""}`}>
-          <WeaponBuilderTab
-            wikiPath={config.wikiPath}
-            activeChar={activeChar}
-            wikiByName={wikiByName}
-            savedBuilds={weaponBuilds}
-            onSaveBuilds={handleSaveWeaponBuilds}
-            selectedFirearmCid={selectedFirearmCid}
-            selectedBuildId={selectedBuildId}
-            onOpenWikiEntry={(e) => {
-              setSelectedWikiPath(e.relativePath);
-              setTab("wiki");
-            }}
-            onPushPartsToTodo={handlePushTotalsToTodo}
-            notify={notify}
-          />
-        </div>
-
-        <div className={`tab-pane ${tab !== "todo" ? "hidden" : ""}`}>
-          <TodoTab
+            activeCharacter={activeCharacter}
+            hideoutState={hideoutState}
+            onSaveHideout={persistHideout}
             todos={todos}
-            activeChar={activeChar}
-            characters={characters}
-            onSaveTodos={handleSaveTodos}
-            wikiByRelPath={wikiByRelPath}
-            onOpenWikiEntry={(e) => {
-              setSelectedWikiPath(e.relativePath);
-              setTab("wiki");
-            }}
-            notify={notify}
+            onSaveTodos={persistTodos}
+            wikiByName={wikiByName}
+            onOpenWiki={openWikiByQuery}
+            focusStationId={focusStationId}
+            onClearFocus={() => setFocusStationId(null)}
+            onToast={pushToast}
           />
-        </div>
+        )}
 
-        {/* Chargé à la première visite puis conservé en arrière-plan pour ne jamais recharger GZW TacMap */}
-        <div className={`tab-pane ${tab !== "tacmap" ? "hidden" : ""}`}>
-          {tacmapMounted && <TacMapTab />}
-        </div>
+        {activeTab === "production" && (
+          <ProductionTab
+            activeCharacter={activeCharacter}
+            hideoutState={hideoutState}
+            productionQuests={productionQuests}
+            onSaveProductionQuests={persistProductionQuests}
+            onAddTodo={addItemsToTodo}
+            onOpenWiki={openWikiByQuery}
+            onOpenLightbox={setLightbox}
+            focusRecipeId={focusRecipeId}
+            onClearFocus={() => setFocusRecipeId(null)}
+            onToast={pushToast}
+          />
+        )}
+
+        {activeTab === "armory" && (
+          <WeaponBuilderTab
+            activeCharacter={activeCharacter}
+            builds={weaponBuilds}
+            onSaveBuilds={persistWeaponBuilds}
+            onAddTodo={addItemsToTodo}
+            onOpenWiki={openWikiByQuery}
+            onOpenLightbox={setLightbox}
+            focusFirearmCid={focusFirearmCid}
+            focusBuildId={focusBuildId}
+            onClearFocus={() => {
+              setFocusFirearmCid(null);
+              setFocusBuildId(null);
+            }}
+            onToast={pushToast}
+          />
+        )}
+
+        {activeTab === "todo" && (
+          <TodoTab
+            activeCharacter={activeCharacter}
+            todos={todos}
+            onSaveTodos={persistTodos}
+            wikiByName={wikiByName}
+            onOpenWiki={openWikiByQuery}
+            onToast={pushToast}
+          />
+        )}
+
+        {/* Persistent TacMap workspace — never unmounts once mounted so filters & map stay intact */}
+        <TacMapTab visible={activeTab === "tacmap"} onToast={pushToast} />
       </main>
 
+      {/* In-app Spotlight Quick Palette */}
+      {inlineSpotlightOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setInlineSpotlightOpen(false);
+          }}
+        >
+          <div style={{ width: "min(700px, 94vw)", height: "min(520px, 84vh)" }}>
+            <SpotlightApp
+              standalone={false}
+              preloadedEntries={wikiEntries}
+              onClose={() => setInlineSpotlightOpen(false)}
+              onSelectTarget={(target) => {
+                setInlineSpotlightOpen(false);
+                applyNavigationTarget(target);
+              }}
+              onToast={pushToast}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal */}
       {settingsOpen && (
         <SettingsModal
           config={config}
           updateState={updateState}
-          initialSection={settingsSection}
-          onUpdateShortcuts={handleUpdateShortcuts}
-          onUpdateSpotlightDisplay={handleUpdateSpotlightDisplay}
-          onUpdateChannel={handleUpdateChannel}
-          onUpdateCharacters={handleUpdateCharacters}
+          initialSection={settingsInitialSection}
+          onSaveConfig={persistConfig}
           onClose={() => setSettingsOpen(false)}
-          notify={notify}
+          onToast={pushToast}
         />
       )}
 
-      {toast && (
-        <div key={toast.id} className="toast-banner" role="status">
-          <CheckCircle2 size={16} color="var(--accent-hover)" />
-          <span>{toast.message}</span>
+      {/* Global Image Lightbox */}
+      {lightbox && (
+        <div
+          className="lightbox-backdrop"
+          onClick={() => setLightbox(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <img
+            className="lightbox-img"
+            src={lightbox.src}
+            alt={lightbox.alt || "Aperçu"}
+            onClick={(e) => e.stopPropagation()}
+          />
+          {lightbox.alt && (
+            <div className="lightbox-caption">{lightbox.alt}</div>
+          )}
         </div>
       )}
+
+      {/* Toast Stack */}
+      <div className="toast-stack" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.tone || "default"}`}>
+            {t.tone === "success" ? (
+              <CheckCircle2 size={15} style={{ color: "var(--emerald)", flexShrink: 0 }} />
+            ) : t.tone === "error" ? (
+              <AlertTriangle size={15} style={{ color: "var(--crimson)", flexShrink: 0 }} />
+            ) : (
+              <Info size={15} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            )}
+            <span>{t.message}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

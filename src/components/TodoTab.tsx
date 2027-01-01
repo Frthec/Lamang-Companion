@@ -1,403 +1,355 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  Circle,
-  Plus,
-  Minus,
-  Trash2,
-  Layers,
   BookOpen,
-  CheckCheck,
-  ClipboardList,
+  Check,
+  CheckSquare,
+  Layers,
+  Minus,
+  Plus,
+  Search,
+  Trash2,
+  X,
 } from "lucide-react";
 import type { CharacterProfile, TodoItem, WikiEntryMeta } from "../types";
-import { getTodoCharacterId, mergeDuplicateTodos, normalizeHideoutItemName } from "../data/hideoutData";
+import type { ToastNotice } from "../App";
+import { getTodoCharacterId, mergeDuplicateTodos } from "../data/hideoutData";
+import { normalizeSearch } from "../utils/search";
 
 interface TodoTabProps {
+  activeCharacter: CharacterProfile;
   todos: TodoItem[];
-  activeChar: CharacterProfile;
-  characters: CharacterProfile[];
-  onSaveTodos: (next: TodoItem[]) => void;
-  wikiByRelPath: Map<string, WikiEntryMeta>;
-  onOpenWikiEntry: (entry: WikiEntryMeta) => void;
-  notify: (msg: string) => void;
+  onSaveTodos: (items: TodoItem[]) => void;
+  wikiByName: Map<string, WikiEntryMeta>;
+  onOpenWiki: (query: string) => void;
+  onToast: (msg: string, tone?: ToastNotice["tone"]) => void;
 }
 
+type TodoFilter = "open" | "done" | "all";
+
 export function TodoTab({
+  activeCharacter,
   todos,
-  activeChar,
-  characters,
   onSaveTodos,
-  wikiByRelPath,
-  onOpenWikiEntry,
-  notify,
+  wikiByName,
+  onOpenWiki,
+  onToast,
 }: TodoTabProps) {
-  const [filterMode, setFilterMode] = useState<"CURRENT" | "ALL">("CURRENT");
-  const [statusFilter, setStatusFilter] = useState<"OPEN" | "ALL" | "DONE">("OPEN");
   const [title, setTitle] = useState("");
-  const [targetStr, setTargetStr] = useState("1");
+  const [target, setTarget] = useState(1);
   const [note, setNote] = useState("");
+  const [filter, setFilter] = useState<TodoFilter>("open");
+  const [query, setQuery] = useState("");
 
-  const scopedTodos = useMemo(() => {
-    if (filterMode === "ALL") return todos;
-    return todos.filter((t) => getTodoCharacterId(t) === activeChar.id);
-  }, [todos, filterMode, activeChar.id]);
+  const charTodos = useMemo(
+    () => todos.filter((t) => getTodoCharacterId(t) === activeCharacter.id),
+    [todos, activeCharacter.id],
+  );
 
-  const counts = useMemo(() => {
-    const open = scopedTodos.filter((t) => !t.done).length;
-    const done = scopedTodos.length - open;
-    const pct = scopedTodos.length > 0 ? Math.round((done / scopedTodos.length) * 100) : 0;
-    return { open, done, total: scopedTodos.length, pct };
-  }, [scopedTodos]);
+  const openCount = useMemo(
+    () => charTodos.filter((t) => !t.done).length,
+    [charTodos],
+  );
+  const doneCount = charTodos.length - openCount;
 
-  const filtered = useMemo(() => {
-    return scopedTodos.filter((t) => {
-      if (statusFilter === "OPEN" && t.done) return false;
-      if (statusFilter === "DONE" && !t.done) return false;
-      return true;
+  const visibleTodos = useMemo(() => {
+    const q = normalizeSearch(query.trim());
+    return charTodos.filter((t) => {
+      if (filter === "open" && t.done) return false;
+      if (filter === "done" && !t.done) return false;
+      if (!q) return true;
+      return normalizeSearch(
+        `${t.title} ${t.note || ""} ${t.category || ""}`,
+      ).includes(q);
     });
-  }, [scopedTodos, statusFilter]);
+  }, [charTodos, filter, query]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = title.trim();
     if (!clean) return;
-    const target = Math.max(1, parseInt(targetStr, 10) || 1);
+    const safeTarget = Math.max(1, Math.floor(Number(target) || 1));
+    const wikiMatch = wikiByName.get(clean.toLowerCase());
     const newItem: TodoItem = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      title: normalizeHideoutItemName(clean),
-      mode: activeChar.mode,
-      characterId: activeChar.id,
+      title: clean,
+      mode: activeCharacter.mode,
+      characterId: activeCharacter.id,
       current: 0,
-      target,
+      target: safeTarget,
       done: false,
       note: note.trim() || undefined,
+      category: wikiMatch?.category || "Manuel",
+      relativeEntryPath: wikiMatch?.relativePath,
       createdAt: Date.now(),
     };
-    const { merged } = mergeDuplicateTodos([newItem, ...todos]);
-    onSaveTodos(merged);
+    onSaveTodos([newItem, ...todos]);
     setTitle("");
-    setTargetStr("1");
+    setTarget(1);
     setNote("");
-    notify(`Ajouté / regroupé : ${newItem.title}`);
   };
 
-  const adjust = (item: TodoItem, delta: number) => {
-    const nextCur = Math.max(0, item.current + delta);
-    const nextDone = nextCur >= item.target;
-    onSaveTodos(
-      todos.map((t) =>
-        t.id === item.id ? { ...t, current: nextCur, done: nextDone } : t,
-      ),
-    );
+  const updateItem = (id: string, patch: Partial<TodoItem>) => {
+    onSaveTodos(todos.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  };
+
+  const adjustQty = (item: TodoItem, nextCurrent: number) => {
+    const safe = Math.max(0, Math.min(item.target, nextCurrent));
+    updateItem(item.id, {
+      current: safe,
+      done: safe >= item.target,
+    });
   };
 
   const toggleDone = (item: TodoItem) => {
     const nextDone = !item.done;
-    onSaveTodos(
-      todos.map((t) =>
-        t.id === item.id
-          ? {
-              ...t,
-              done: nextDone,
-              current: nextDone
-                ? Math.max(t.current, t.target)
-                : Math.min(t.current, Math.max(0, t.target - 1)),
-            }
-          : t,
-      ),
-    );
-  };
-
-  const cycleItemCharacter = (item: TodoItem) => {
-    if (characters.length <= 1) return;
-    const curId = getTodoCharacterId(item);
-    const idx = characters.findIndex((c) => c.id === curId);
-    const nextChar = characters[(idx + 1) % characters.length];
-    onSaveTodos(
-      todos.map((t) =>
-        t.id === item.id
-          ? { ...t, characterId: nextChar.id, mode: nextChar.mode }
-          : t,
-      ),
-    );
+    updateItem(item.id, {
+      done: nextDone,
+      current: nextDone ? item.target : Math.min(item.current, Math.max(0, item.target - 1)),
+    });
   };
 
   const removeItem = (id: string) => {
     onSaveTodos(todos.filter((t) => t.id !== id));
   };
 
-  const handleMerge = () => {
+  const handleMergeDuplicates = () => {
     const { merged, mergedCount } = mergeDuplicateTodos(todos);
+    if (mergedCount === 0) {
+      onToast("Aucun doublon à fusionner");
+      return;
+    }
     onSaveTodos(merged);
-    notify(
-      mergedCount > 0
-        ? `${mergedCount} doublon(s) regroupé(s)`
-        : "Aucun doublon à regrouper",
-    );
+    onToast(`${mergedCount} doublon(s) fusionné(s)`, "success");
   };
 
-  const clearDone = () => {
-    if (filterMode === "CURRENT") {
-      onSaveTodos(
-        todos.filter(
-          (t) => !(t.done && getTodoCharacterId(t) === activeChar.id),
-        ),
-      );
-      notify(`Tâches terminées supprimées (${activeChar.name})`);
-    } else {
-      onSaveTodos(todos.filter((t) => !t.done));
-      notify("Toutes les tâches terminées ont été supprimées");
-    }
+  const handleClearDone = () => {
+    if (doneCount === 0) return;
+    onSaveTodos(
+      todos.filter(
+        (t) => !(t.done && getTodoCharacterId(t) === activeCharacter.id),
+      ),
+    );
+    onToast(`${doneCount} objectif(s) terminé(s) supprimé(s)`);
   };
 
   return (
-    <div className="todo-layout">
-      {/* Progress Overview */}
-      <div className="todo-summary-bar">
-        <div>
-          <h1 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
-            Liste To-Do {filterMode === "CURRENT" ? `— ${activeChar.name}` : "— Tous les personnages"}
-          </h1>
-          <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 3 }}>
-            Regroupe automatiquement les matériaux du Repère, de la Production et de l'Armurerie.
-          </div>
+    <section className="workspace">
+      <header className="workspace-header">
+        <div className="workspace-title-group">
+          <h1 className="workspace-title">To-Do & Loot</h1>
+          <span className="workspace-subtitle">
+            {openCount} en cours • {doneCount} terminé{doneCount > 1 ? "s" : ""} •{" "}
+            {activeCharacter.name} ({activeCharacter.mode})
+          </span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="tag tag-amber tabular">{counts.open} à faire</span>
-          <span className="tag tag-green tabular">{counts.done} terminée(s)</span>
-          {counts.total > 0 && (
-            <div style={{ width: 120 }}>
-              <div className="progress-bar" style={{ marginTop: 0 }}>
-                <div
-                  className={`progress-fill ${counts.pct >= 100 ? "full" : ""}`}
-                  style={{ width: `${counts.pct}%` }}
-                />
+
+        <div className="workspace-actions">
+          <button className="btn btn-sm" onClick={handleMergeDuplicates}>
+            <Layers size={13} />
+            Fusionner doublons
+          </button>
+          <button
+            className="btn btn-sm"
+            disabled={doneCount === 0}
+            onClick={handleClearDone}
+          >
+            <Trash2 size={13} />
+            Effacer terminés
+          </button>
+        </div>
+      </header>
+
+      <div className="scroll-body">
+        <div className="todo-container">
+          {/* Quick Add Bar */}
+          <form className="todo-composer" onSubmit={handleAdd}>
+            <input
+              type="text"
+              className="field-input"
+              style={{ flex: "2 1 220px" }}
+              placeholder="Ajouter un objet, matériau ou objectif..."
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <input
+              type="text"
+              className="field-input"
+              style={{ flex: "1 1 160px" }}
+              placeholder="Note / source (optionnel)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Qté</span>
+              <input
+                type="number"
+                min={1}
+                max={999}
+                className="field-input mono"
+                style={{ width: 68, textAlign: "center" }}
+                value={target}
+                onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary">
+              <Plus size={14} />
+              Ajouter
+            </button>
+          </form>
+
+          {/* Filter & Search Bar */}
+          <div className="filter-toolbar" style={{ marginBottom: 0 }}>
+            <div className="segmented">
+              <button
+                className={`segmented-btn ${filter === "open" ? "active" : ""}`}
+                onClick={() => setFilter("open")}
+              >
+                À faire ({openCount})
+              </button>
+              <button
+                className={`segmented-btn ${filter === "done" ? "active" : ""}`}
+                onClick={() => setFilter("done")}
+              >
+                Terminés ({doneCount})
+              </button>
+              <button
+                className={`segmented-btn ${filter === "all" ? "active" : ""}`}
+                onClick={() => setFilter("all")}
+              >
+                Tout ({charTodos.length})
+              </button>
+            </div>
+
+            <div className="search-box" style={{ width: 240 }}>
+              <Search size={14} className="search-box-icon" />
+              <input
+                type="text"
+                className="field-input"
+                placeholder="Filtrer la liste..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button
+                  className="search-box-clear"
+                  onClick={() => setQuery("")}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* List */}
+          {visibleTodos.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">
+                <CheckSquare size={22} />
               </div>
+              <h3>
+                {charTodos.length === 0
+                  ? "Ta liste de loot est vide"
+                  : "Aucun élément dans ce filtre"}
+              </h3>
+              <p>
+                Ajoute des objectifs ici ou envoie directement tes matériaux manquants depuis le Repère, le Wiki, la Production ou l'Armurerie.
+              </p>
+            </div>
+          ) : (
+            <div className="todo-list">
+              {visibleTodos.map((item) => {
+                const pct =
+                  item.target > 0
+                    ? Math.min(100, Math.round((item.current / item.target) * 100))
+                    : 0;
+                const canOpenWiki =
+                  Boolean(item.relativeEntryPath) ||
+                  wikiByName.has(item.title.toLowerCase());
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`todo-row ${item.done ? "done" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={`check-box ${item.done ? "checked" : ""}`}
+                      onClick={() => toggleDone(item)}
+                      aria-label={`Marquer ${item.title}`}
+                    >
+                      {item.done && <Check size={12} strokeWidth={3} />}
+                    </button>
+
+                    <div className="todo-main">
+                      <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                        <span className="todo-title">{item.title}</span>
+                        {item.category && (
+                          <span className="tag" style={{ fontSize: 10 }}>
+                            {item.category}
+                          </span>
+                        )}
+                      </div>
+                      {item.note && <div className="todo-note">{item.note}</div>}
+                      {item.target > 1 && (
+                        <div className="progress-track" style={{ maxWidth: 260, marginTop: 2 }}>
+                          <div
+                            className={`progress-fill ${item.done ? "emerald" : ""}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                      {canOpenWiki && (
+                        <button
+                          className="btn btn-ghost btn-icon btn-sm"
+                          onClick={() =>
+                            onOpenWiki(item.relativeEntryPath || item.title)
+                          }
+                          title="Ouvrir la fiche Wiki"
+                        >
+                          <BookOpen size={14} />
+                        </button>
+                      )}
+
+                      {item.target > 1 && (
+                        <div className="req-controls">
+                          <button
+                            className="qty-btn"
+                            disabled={item.current <= 0}
+                            onClick={() => adjustQty(item, item.current - 1)}
+                          >
+                            <Minus size={11} />
+                          </button>
+                          <span className="qty-readout">
+                            {item.current}/{item.target}
+                          </span>
+                          <button
+                            className="qty-btn"
+                            disabled={item.current >= item.target}
+                            onClick={() => adjustQty(item, item.current + 1)}
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
+                      )}
+
+                      <button
+                        className="btn btn-ghost btn-icon btn-sm"
+                        onClick={() => removeItem(item.id)}
+                        title="Supprimer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
-
-      {/* Add Form */}
-      <form onSubmit={handleAdd} className="card todo-add-form">
-        <input
-          className="input"
-          placeholder={`Nouvel item ou tâche pour ${activeChar.name} (${activeChar.mode})...`}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <input
-          className="input tabular"
-          type="number"
-          min={1}
-          value={targetStr}
-          onChange={(e) => setTargetStr(e.target.value)}
-          title="Quantité requise"
-        />
-        <input
-          className="input"
-          placeholder="Note (ex. Quête ou Établi)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-        <button type="submit" className="btn btn-accent">
-          <Plus size={14} /> Ajouter
-        </button>
-      </form>
-
-      {/* Segmented Toolbar */}
-      <div className="todo-toolbar">
-        <div className="segmented">
-          <button
-            type="button"
-            className={`seg-btn ${filterMode === "CURRENT" ? "active" : ""}`}
-            onClick={() => setFilterMode("CURRENT")}
-          >
-            {activeChar.name} ({activeChar.mode})
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${filterMode === "ALL" ? "active" : ""}`}
-            onClick={() => setFilterMode("ALL")}
-          >
-            Tous les persos
-          </button>
-        </div>
-
-        <div className="segmented">
-          <button
-            type="button"
-            className={`seg-btn ${statusFilter === "OPEN" ? "active" : ""}`}
-            onClick={() => setStatusFilter("OPEN")}
-          >
-            À faire <span className="badge-pill">{counts.open}</span>
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${statusFilter === "DONE" ? "active" : ""}`}
-            onClick={() => setStatusFilter("DONE")}
-          >
-            Terminées <span className="badge-pill">{counts.done}</span>
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${statusFilter === "ALL" ? "active" : ""}`}
-            onClick={() => setStatusFilter("ALL")}
-          >
-            Tout <span className="badge-pill">{counts.total}</span>
-          </button>
-        </div>
-
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <button className="btn btn-sm" onClick={handleMerge}>
-            <Layers size={13} /> Regrouper doublons
-          </button>
-          <button
-            className="btn btn-sm btn-red"
-            disabled={counts.done === 0}
-            onClick={clearDone}
-          >
-            <Trash2 size={13} /> Effacer terminées
-          </button>
-        </div>
-      </div>
-
-      {/* Items List */}
-      {filtered.length === 0 ? (
-        <div className="card empty-state-card animate-content">
-          <div className="empty-state-icon">
-            {statusFilter === "OPEN" && counts.done > 0 ? (
-              <CheckCheck size={22} color="var(--green-bright)" />
-            ) : (
-              <ClipboardList size={22} />
-            )}
-          </div>
-          <div style={{ fontWeight: 700, fontSize: 15, color: "var(--text-strong)" }}>
-            {statusFilter === "OPEN" && counts.done > 0
-              ? "Toutes les tâches sont terminées !"
-              : "Aucun élément dans cette vue"}
-          </div>
-          <div style={{ fontSize: 12.5, maxWidth: 420 }}>
-            Ajoute un objectif ci-dessus ou envoie directement les matériaux manquants depuis le Repère, la Production ou l'Armurerie.
-          </div>
-        </div>
-      ) : (
-        <div className="animate-content" key={`${filterMode}-${statusFilter}`}>
-          {filtered.map((item) => {
-            const missing = Math.max(0, item.target - item.current);
-            const pct = Math.min(100, Math.round((item.current / Math.max(1, item.target)) * 100));
-            const linked = item.relativeEntryPath
-              ? wikiByRelPath.get(item.relativeEntryPath)
-              : undefined;
-            return (
-              <div key={item.id} className={`req-row ${item.done ? "ok" : ""}`}>
-                <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0, flex: 1 }}>
-                  <button
-                    className="todo-check-btn"
-                    title={item.done ? "Marquer comme à faire" : "Marquer comme terminée"}
-                    onClick={() => toggleDone(item)}
-                  >
-                    {item.done ? (
-                      <CheckCircle2 size={20} color="var(--green-bright)" />
-                    ) : (
-                      <Circle size={20} color="var(--muted)" />
-                    )}
-                  </button>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div
-                      style={{
-                        fontWeight: 600,
-                        fontSize: 13.5,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <span
-                        style={{
-                          textDecoration: item.done ? "line-through" : "none",
-                          color: item.done ? "var(--muted)" : "var(--text-strong)",
-                        }}
-                      >
-                        {item.title}
-                      </span>
-                      {(() => {
-                        const owner = characters.find((c) => c.id === getTodoCharacterId(item));
-                        const label = owner ? `${owner.name} • ${owner.mode}` : item.mode;
-                        const isPve = (owner?.mode ?? item.mode) === "PVE";
-                        return (
-                          <span
-                            className={`tag ${isPve ? "tag-green" : "tag-red"}`}
-                            style={{ cursor: characters.length > 1 ? "pointer" : "default" }}
-                            title="Cliquer pour assigner au personnage suivant"
-                            onClick={() => cycleItemCharacter(item)}
-                          >
-                            {label}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                    {item.note && (
-                      <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
-                        {item.note}
-                      </div>
-                    )}
-                    {item.target > 1 && (
-                      <div className="mini-progress-track" style={{ maxWidth: 260, marginTop: 6 }}>
-                        <div
-                          className={`mini-progress-fill ${item.done ? "full" : ""}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                  <span className={`tag tabular ${item.done ? "tag-green" : "tag-amber"}`}>
-                    {item.done
-                      ? `${item.current} / ${item.target} ✓`
-                      : `${item.current} / ${item.target} • Manque ${missing}`}
-                  </span>
-                  {linked && (
-                    <button
-                      className="btn btn-sm"
-                      title="Ouvrir la fiche wiki"
-                      onClick={() => onOpenWikiEntry(linked)}
-                    >
-                      <BookOpen size={12} />
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-sm"
-                    disabled={item.current <= 0}
-                    onClick={() => adjust(item, -1)}
-                    title="Retirer 1"
-                  >
-                    <Minus size={12} />
-                  </button>
-                  <button
-                    className="btn btn-sm btn-accent"
-                    onClick={() => adjust(item, 1)}
-                    title="Ajouter 1"
-                  >
-                    <Plus size={12} /> 1
-                  </button>
-                  <button
-                    className="btn btn-sm btn-red"
-                    title="Supprimer"
-                    onClick={() => removeItem(item.id)}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

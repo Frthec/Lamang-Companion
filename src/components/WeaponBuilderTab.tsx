@@ -1,41 +1,36 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  Crosshair,
-  Save,
-  Copy,
-  Share2,
-  Download,
-  Trash2,
-  RotateCcw,
-  Wrench,
-  Search,
   AlertTriangle,
-  CheckCircle2,
-  Lock,
-  Ban,
   BookOpen,
-  PlusCircle,
-  X,
-  FolderOpen,
-  Layers,
-  Shield,
-  Sliders,
+  Check,
+  CheckCircle2,
+  Copy,
+  Crosshair,
+  Download,
+  Gauge,
+  ListPlus,
+  Lock,
+  Plus,
+  RotateCcw,
+  Save,
+  Scale,
+  Search,
+  Share2,
   Sparkles,
-  FileText,
-  ChevronRight,
-  Package,
+  Trash2,
+  Volume2,
+  X,
 } from "lucide-react";
-import type { CharacterProfile, WikiEntryMeta } from "../types";
+import type { CharacterProfile } from "../types";
+import type { LightboxImage, ToastNotice } from "../App";
 import {
+  AMMO_BY_CID,
   FIREARMS,
   FIREARM_BY_CID,
   PART_BY_CID,
-  PART_CATEGORY_LABELS,
   WEAPON_CATEGORY_LABELS,
   WEAPON_CATEGORY_ORDER,
-  WEAPON_DATASET,
   buildStarterConfiguration,
-  cloneChildren,
   computeBuildStats,
   decodeBuildCode,
   encodeBuildCode,
@@ -55,7 +50,6 @@ import {
   isSlotDisabled,
   setPartAtPath,
   type BuildNode,
-  type ComputedBuildStats,
   type WeaponBuild,
   type WeaponCategory,
   type WeaponFirearm,
@@ -63,2238 +57,1282 @@ import {
   type WeaponSlotDef,
 } from "../data/weaponBuilderEngine";
 import { normalizeSearch } from "../utils/search";
+import { getGzw, getItemImageUrl } from "../utils/gzwBridge";
 
 interface WeaponBuilderTabProps {
-  wikiPath: string;
-  activeChar: CharacterProfile;
-  wikiByName: Map<string, WikiEntryMeta>;
-  savedBuilds: WeaponBuild[];
-  onSaveBuilds: (next: WeaponBuild[]) => Promise<void> | void;
-  selectedFirearmCid?: number | null;
-  selectedBuildId?: string | null;
-  onOpenWikiEntry: (entry: WikiEntryMeta) => void;
-  onPushPartsToTodo: (
-    label: string,
-    items: { item: string; enName?: string; qty: number }[],
+  activeCharacter: CharacterProfile;
+  builds: WeaponBuild[];
+  onSaveBuilds: (builds: WeaponBuild[]) => void;
+  onAddTodo: (
+    entries: {
+      title: string;
+      qty: number;
+      sourceLabel?: string;
+      category?: string;
+    }[],
   ) => void;
-  notify: (msg: string) => void;
+  onOpenWiki: (query: string) => void;
+  onOpenLightbox: (img: LightboxImage) => void;
+  focusFirearmCid: number | null;
+  focusBuildId: string | null;
+  onClearFocus: () => void;
+  onToast: (msg: string, tone?: ToastNotice["tone"]) => void;
 }
 
-type SidebarMode = "weapons" | "builds";
-type PartSortMode =
-  | "default"
-  | "recoil"
-  | "ergo"
-  | "moa"
-  | "price_asc"
-  | "weight_asc";
-
-interface ActiveSlotContext {
+interface ActiveSlotPicker {
   path: string[];
-  slotDef: WeaponSlotDef;
+  slot: WeaponSlotDef;
   parentName: string;
   currentPartCid: number | null;
 }
 
-function buildWikiImageUrl(_wikiPath: string, imageFile?: string): string | null {
-  if (!imageFile) return null;
-  const normalizedFile = imageFile.replace(/\\/g, "/").replace(/^\/+/, "");
-  return `wiki-asset://local/?rel=${encodeURIComponent(`images/${normalizedFile}`)}`;
-}
+type PickerSort = "price_asc" | "ergo_desc" | "recoil_desc" | "moa_asc" | "name_asc";
 
-function copyToClipboardSafe(text: string): Promise<void> {
-  if (window.gzw?.copyText) {
-    return window.gzw.copyText(text);
-  }
-  if (navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text);
-  }
-  return Promise.resolve();
-}
-
-function formatPartVendorTag(part: WeaponPart): {
-  label: string;
-  isLootOnly: boolean;
-  minRank: number;
-} {
-  if (!part.v || part.v.length === 0) {
-    return { label: "Butin uniquement", isLootOnly: true, minRank: 99 };
-  }
-  const best = [...part.v].sort((a, b) => a.r - b.r || a.p - b.p)[0];
-  return {
-    label: `${best.v} R.${best.r}`,
-    isLootOnly: false,
-    minRank: best.r,
-  };
-}
-
-function formatFirearmVendorTag(fw: WeaponFirearm): {
-  label: string;
-  isLootOnly: boolean;
-} {
-  if (!fw.v || fw.v.length === 0) {
-    return { label: "Butin uniquement", isLootOnly: true };
-  }
-  const best = [...fw.v].sort((a, b) => a.r - b.r || a.p - b.p)[0];
-  return { label: `${best.v} R.${best.r}`, isLootOnly: false };
-}
-
-/** Collect every stat chip for an attachment so the user sees its complete stats everywhere */
-function getPartStatChips(part: WeaponPart): {
-  label: string;
-  tone: "green" | "red" | "amber" | "blue" | "neutral";
-}[] {
-  const chips: {
-    label: string;
-    tone: "green" | "red" | "amber" | "blue" | "neutral";
-  }[] = [];
+function renderPartStatTags(part: WeaponPart) {
   const s = part.s;
-
-  if (s.moa && s.moa > 0) {
-    chips.push({ label: `${s.moa.toFixed(2)} MOA`, tone: "blue" });
-  }
-  if (s.moaMod) {
-    chips.push({
-      label: `MOA ${formatSignedPercent(s.moaMod)}`,
-      tone: s.moaMod < 0 ? "green" : "red",
+  const tags: { label: string; tone: "emerald" | "crimson" | "cyan" | "neutral" }[] = [];
+  if (s.moa && s.moa > 0) tags.push({ label: `${s.moa} MOA`, tone: "cyan" });
+  if (s.moaMod)
+    tags.push({
+      label: `${formatSignedPercent(s.moaMod)} MOA`,
+      tone: s.moaMod < 0 ? "emerald" : "crimson",
     });
-  }
-  if (s.recoil) {
-    chips.push({
-      label: `Recul ${formatSignedPercent(s.recoil)}`,
-      tone: s.recoil > 0 ? "green" : "red",
+  if (s.recoil)
+    tags.push({
+      label: `${formatSignedPercent(s.recoil)} Recul`,
+      tone: s.recoil > 0 ? "emerald" : "crimson",
     });
-  }
-  if (s.ergo) {
-    chips.push({
-      label: `Ergo ${formatSignedPercent(s.ergo)}`,
-      tone: s.ergo > 0 ? "green" : "red",
+  if (s.ergo)
+    tags.push({
+      label: `${formatSignedPercent(s.ergo)} Ergo`,
+      tone: s.ergo > 0 ? "emerald" : "crimson",
     });
-  }
-  if (s.muzEff) {
-    chips.push({
-      label: `Bouche ${formatSignedPercent(s.muzEff)}`,
-      tone: s.muzEff > 0 ? "green" : "red",
+  if (s.muzEff)
+    tags.push({
+      label: `${formatSignedPercent(s.muzEff)} Bouche`,
+      tone: s.muzEff > 0 ? "emerald" : "neutral",
     });
-  }
-  if (s.loud) {
-    chips.push({
-      label: `Son ${formatSignedPercent(s.loud)}`,
-      tone: s.loud < 0 ? "green" : "red",
+  if (s.loud)
+    tags.push({
+      label: `${formatSignedPercent(s.loud)} Son`,
+      tone: s.loud < 0 ? "emerald" : "crimson",
     });
+  if (s.cap) tags.push({ label: `${s.cap} coups`, tone: "cyan" });
+  if (s.zMin || s.zMax || s.zLvl) {
+    const zoom = s.zLvl
+      ? `${s.zLvl}x`
+      : s.zMin && s.zMax && s.zMin !== s.zMax
+        ? `${s.zMin}–${s.zMax}x`
+        : `${s.zMax || s.zMin}x`;
+    tags.push({ label: zoom, tone: "cyan" });
   }
-  if (s.reload) {
-    chips.push({
-      label: `Recharg. ${formatSignedPercent(s.reload)}`,
-      tone: s.reload < 0 ? "green" : "red",
-    });
-  }
-  if (s.velMod) {
-    chips.push({
-      label: `Vélocité ${formatSignedPercent(s.velMod)}`,
-      tone: s.velMod > 0 ? "green" : "red",
-    });
-  }
-  if (s.rpmMod) {
-    chips.push({
-      label: `Cadence ${formatSignedPercent(s.rpmMod)}`,
-      tone: s.rpmMod > 0 ? "green" : "red",
-    });
-  }
-  if (s.armStam) {
-    chips.push({
-      label: `End. bras ${formatSignedPercent(s.armStam)}`,
-      tone: s.armStam < 0 ? "green" : "amber",
-    });
-  }
-  if (s.cap) {
-    chips.push({ label: `${s.cap} coups`, tone: "blue" });
-  }
-  if (s.zLvl) {
-    chips.push({ label: `Loupe ${s.zLvl}x`, tone: "blue" });
-  } else if (s.zMin && s.zMax) {
-    chips.push({
-      label: s.zMin === s.zMax ? `Zoom ${s.zMin}x` : `Zoom ${s.zMin}–${s.zMax}x`,
-      tone: "blue",
-    });
-  }
-  if (s.lens) {
-    chips.push({ label: `Ø ${s.lens}mm`, tone: "neutral" });
-  }
-  if (s.nvg) {
-    chips.push({ label: "NVG", tone: "green" });
-  }
-  if (s.ret && s.ret > 1) {
-    chips.push({ label: `${s.ret} réticules`, tone: "neutral" });
-  }
-  return chips;
+  return tags;
 }
 
-function getDefaultFirearmCid(): number {
-  const m4 = FIREARMS.find((f) => f.name === "M4A1");
-  return m4 ? m4.cid : FIREARMS[0].cid;
-}
-
-export const WeaponBuilderTab = memo(function WeaponBuilderTab({
-  wikiPath,
-  activeChar,
-  wikiByName,
-  savedBuilds,
+export function WeaponBuilderTab({
+  activeCharacter,
+  builds,
   onSaveBuilds,
-  selectedFirearmCid,
-  selectedBuildId,
-  onOpenWikiEntry,
-  onPushPartsToTodo,
-  notify,
+  onAddTodo,
+  onOpenWiki,
+  onOpenLightbox,
+  focusFirearmCid,
+  focusBuildId,
+  onClearFocus,
+  onToast,
 }: WeaponBuilderTabProps) {
-  const [sidebarMode, setSidebarMode] = useState<SidebarMode>("weapons");
+  const gzw = useMemo(() => getGzw(), []);
+  const defaultFirearm = useMemo(
+    () =>
+      FIREARMS.find((f) => f.name.toLowerCase() === "m4a1") || FIREARMS[0],
+    [],
+  );
+
+  const [leftTab, setLeftTab] = useState<"firearms" | "builds">("firearms");
+  const [catFilter, setCatFilter] = useState<"ALL" | WeaponCategory>("ALL");
   const [weaponQuery, setWeaponQuery] = useState("");
-  const [weaponCat, setWeaponCat] = useState<WeaponCategory | "ALL">("ALL");
-  const [buildQuery, setBuildQuery] = useState("");
 
   // Active workbench build state
   const [activeBuildId, setActiveBuildId] = useState<string | null>(null);
-  const [buildName, setBuildName] = useState<string>("M4A1 — Build personnalisé");
-  const [firearmCid, setFirearmCid] = useState<number>(getDefaultFirearmCid);
+  const [firearmCid, setFirearmCid] = useState<number>(defaultFirearm.cid);
+  const [buildName, setBuildName] = useState<string>(getItemName(defaultFirearm));
   const [rootChildren, setRootChildren] = useState<Record<string, BuildNode>>(
-    () => buildStarterConfiguration(getDefaultFirearmCid()).rootChildren,
+    () => buildStarterConfiguration(defaultFirearm.cid).rootChildren,
   );
   const [ammoCid, setAmmoCid] = useState<number | null>(
-    () => buildStarterConfiguration(getDefaultFirearmCid()).ammoCid,
+    () => buildStarterConfiguration(defaultFirearm.cid).ammoCid,
   );
-  const [buildNotes, setBuildNotes] = useState<string>("");
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
 
-  // Slot picker & hover preview state
-  const [selectedSlotPathKey, setSelectedSlotPathKey] = useState<string | null>(
-    null,
-  );
-  const [partQuery, setPartQuery] = useState("");
-  const [partSort, setPartSort] = useState<PartSortMode>("default");
-  const [onlyBuyable, setOnlyBuyable] = useState(false);
-  const [hoveredPartCid, setHoveredPartCid] = useState<number | null>(null);
-  const [imgFailed, setImgFailed] = useState(false);
+  // Modals & drawers
+  const [picker, setPicker] = useState<ActiveSlotPicker | null>(null);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [pickerSort, setPickerSort] = useState<PickerSort>("price_asc");
+  const [pickerVendorOnly, setPickerVendorOnly] = useState(false);
 
-  // Share / Import modal state
-  const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [importInput, setImportInput] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCode, setImportCode] = useState("");
+  const [importError, setImportError] = useState("");
 
-  // Sync external navigation from Spotlight
-  useEffect(() => {
-    if (selectedBuildId) {
-      const found = savedBuilds.find((b) => b.id === selectedBuildId);
-      if (found) {
-        setActiveBuildId(found.id);
-        setBuildName(found.name);
-        setFirearmCid(found.firearmCid);
-        setRootChildren(cloneChildren(found.rootChildren));
-        setAmmoCid(found.ammoCid);
-        setBuildNotes(found.notes || "");
-        setHasUnsavedChanges(false);
-        setSelectedSlotPathKey(null);
-        setHoveredPartCid(null);
-        setSidebarMode("builds");
-      }
+  const selectFirearm = (fw: WeaponFirearm) => {
+    const starter = buildStarterConfiguration(fw.cid);
+    setActiveBuildId(null);
+    setFirearmCid(fw.cid);
+    setBuildName(getItemName(fw));
+    setRootChildren(starter.rootChildren);
+    setAmmoCid(starter.ammoCid);
+    setPicker(null);
+  };
+
+  const loadSavedBuild = (b: WeaponBuild) => {
+    if (!FIREARM_BY_CID.has(b.firearmCid)) {
+      onToast("Arme introuvable pour ce build", "error");
+      return;
     }
-  }, [selectedBuildId, savedBuilds]);
+    setActiveBuildId(b.id);
+    setFirearmCid(b.firearmCid);
+    setBuildName(b.name);
+    setRootChildren(b.rootChildren || {});
+    setAmmoCid(b.ammoCid ?? null);
+    setPicker(null);
+    onToast(`Build « ${b.name} » chargé`);
+  };
 
+  // Focus navigation from Spotlight
   useEffect(() => {
-    if (
-      typeof selectedFirearmCid === "number" &&
-      FIREARM_BY_CID.has(selectedFirearmCid)
-    ) {
-      const fw = FIREARM_BY_CID.get(selectedFirearmCid)!;
-      const starter = buildStarterConfiguration(selectedFirearmCid);
-      setActiveBuildId(null);
-      setFirearmCid(selectedFirearmCid);
-      setBuildName(`${getItemName(fw)} — Build`);
-      setRootChildren(starter.rootChildren);
-      setAmmoCid(starter.ammoCid);
-      setBuildNotes("");
-      setHasUnsavedChanges(false);
-      setSelectedSlotPathKey(null);
-      setHoveredPartCid(null);
+    if (focusBuildId) {
+      const found = builds.find((b) => b.id === focusBuildId);
+      if (found) loadSavedBuild(found);
+      onClearFocus();
+      return;
     }
-  }, [selectedFirearmCid]);
+    if (typeof focusFirearmCid === "number") {
+      const fw = FIREARM_BY_CID.get(focusFirearmCid);
+      if (fw) selectFirearm(fw);
+      onClearFocus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusFirearmCid, focusBuildId]);
 
-  useEffect(() => {
-    setImgFailed(false);
-  }, [firearmCid]);
-
-  const firearm = useMemo(
-    () => FIREARM_BY_CID.get(firearmCid) ?? FIREARMS[0],
-    [firearmCid],
+  const firearm = FIREARM_BY_CID.get(firearmCid) || defaultFirearm;
+  const stats = useMemo(
+    () => computeBuildStats(firearm.cid, rootChildren, ammoCid),
+    [firearm.cid, rootChildren, ammoCid],
   );
-
-  const compatibleAmmos = useMemo(
+  const compatAmmo = useMemo(
     () => getCompatibleAmmo(firearm.cal),
     [firearm.cal],
   );
+  const selectedAmmo = ammoCid !== null ? AMMO_BY_CID.get(ammoCid) || null : null;
 
-  const stats = useMemo(
-    () => computeBuildStats(firearmCid, rootChildren, ammoCid)!,
-    [firearmCid, rootChildren, ammoCid],
-  );
+  const filteredFirearms = useMemo(() => {
+    const q = normalizeSearch(weaponQuery.trim());
+    return FIREARMS.filter((f) => {
+      if (catFilter !== "ALL" && f.cat !== catFilter) return false;
+      if (!q) return true;
+      const hay = normalizeSearch(
+        `${f.name} ${f.nameFr || ""} ${f.mfr} ${getCaliberLabel(f.cal)}`,
+      );
+      return hay.includes(q);
+    });
+  }, [catFilter, weaponQuery]);
 
-  // Build lookup of all active slot contexts in the current weapon tree
-  const slotContextMap = useMemo(() => {
-    const map = new Map<string, ActiveSlotContext>();
-    const walk = (
-      parentName: string,
-      slots: WeaponSlotDef[],
-      children: Record<string, BuildNode>,
-      parentPath: string[],
-    ) => {
-      for (const sl of slots) {
-        const path = [...parentPath, sl.s];
-        const key = path.join("/");
-        const node = children[sl.s];
-        map.set(key, {
-          path,
-          slotDef: sl,
-          parentName,
-          currentPartCid: node ? node.partCid : null,
-        });
-        if (node) {
-          const part = PART_BY_CID.get(node.partCid);
-          if (part?.slots) {
-            walk(getItemName(part), part.slots, node.children, path);
-          }
-        }
-      }
-    };
-    walk(getItemName(firearm), firearm.slots, rootChildren, []);
-    return map;
-  }, [firearm, rootChildren]);
-
-  const activeSlotCtx = useMemo(() => {
-    if (!selectedSlotPathKey) return null;
-    return slotContextMap.get(selectedSlotPathKey) ?? null;
-  }, [selectedSlotPathKey, slotContextMap]);
-
-  // Live hover preview stats (computed when hovering a candidate part in the picker!)
-  const previewStats = useMemo<ComputedBuildStats | null>(() => {
-    if (!activeSlotCtx || hoveredPartCid === null) return null;
-    if (hoveredPartCid === activeSlotCtx.currentPartCid) return null;
-    const { nextChildren } = setPartAtPath(
+  const handleEquipPart = (slotPath: string[], nextPartCid: number | null) => {
+    const { nextChildren, removedNames } = setPartAtPath(
       firearm,
       rootChildren,
-      activeSlotCtx.path,
-      hoveredPartCid,
+      slotPath,
+      nextPartCid,
     );
-    return computeBuildStats(firearmCid, nextChildren, ammoCid);
-  }, [activeSlotCtx, hoveredPartCid, firearm, firearmCid, rootChildren, ammoCid]);
+    setRootChildren(nextChildren);
+    setPicker(null);
+    if (removedNames.length > 0) {
+      onToast(
+        `Conflit résolu — retiré : ${removedNames.slice(0, 2).join(", ")}${
+          removedNames.length > 2 ? ` (+${removedNames.length - 2})` : ""
+        }`,
+      );
+    }
+  };
 
-  const liveShareCode = useMemo(() => {
+  const handleSaveBuild = () => {
+    const now = Date.now();
+    const cleanName = buildName.trim() || getItemName(firearm);
+    if (activeBuildId) {
+      const next = builds.map((b) =>
+        b.id === activeBuildId
+          ? {
+              ...b,
+              name: cleanName,
+              firearmCid: firearm.cid,
+              ammoCid,
+              rootChildren,
+              updatedAt: now,
+            }
+          : b,
+      );
+      onSaveBuilds(next);
+      onToast(`Build « ${cleanName} » mis à jour`, "success");
+    } else {
+      const newBuild: WeaponBuild = {
+        id: `wb-${now}-${Math.random().toString(36).slice(2, 7)}`,
+        name: cleanName,
+        firearmCid: firearm.cid,
+        ammoCid,
+        rootChildren,
+        characterId: activeCharacter.id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      onSaveBuilds([newBuild, ...builds]);
+      setActiveBuildId(newBuild.id);
+      onToast(`Build « ${cleanName} » sauvegardé`, "success");
+    }
+  };
+
+  const handleDeleteBuild = (id: string) => {
+    onSaveBuilds(builds.filter((b) => b.id !== id));
+    if (activeBuildId === id) setActiveBuildId(null);
+    onToast("Build supprimé");
+  };
+
+  const handleImportSubmit = () => {
+    const res = decodeBuildCode(importCode);
+    if (!res.ok) {
+      setImportError(res.error);
+      return;
+    }
+    setActiveBuildId(null);
+    setFirearmCid(res.firearmCid);
+    setBuildName(res.name);
+    setRootChildren(res.rootChildren);
+    setAmmoCid(res.ammoCid);
+    setImportCode("");
+    setImportError("");
+    setImportOpen(false);
+    onToast(`Build « ${res.name} » importé`, "success");
+  };
+
+  const shareCode = useMemo(() => {
+    if (!shareOpen) return "";
     try {
       return encodeBuildCode({
         name: buildName,
-        firearmCid,
+        firearmCid: firearm.cid,
         ammoCid,
         rootChildren,
       });
     } catch {
       return "";
     }
-  }, [buildName, firearmCid, ammoCid, rootChildren]);
+  }, [shareOpen, buildName, firearm.cid, ammoCid, rootChildren]);
 
-  const importPreview = useMemo(() => {
-    if (!importInput.trim()) return null;
-    const decoded = decodeBuildCode(importInput);
-    if (!decoded.ok) return decoded;
-    const previewComputed = computeBuildStats(
-      decoded.firearmCid,
-      decoded.rootChildren,
-      decoded.ammoCid,
-    );
-    if (!previewComputed) {
-      return { ok: false as const, error: "Impossible de calculer les stats." };
-    }
-    return {
-      ok: true as const,
-      decoded,
-      stats: previewComputed,
-    };
-  }, [importInput]);
+  const discordSummary = useMemo(() => {
+    if (!shareOpen || !stats || !shareCode) return "";
+    return formatBuildTextSummary(buildName, stats, shareCode);
+  }, [shareOpen, stats, shareCode, buildName]);
 
-  // Sidebar weapon list
-  const filteredFirearms = useMemo(() => {
-    const q = normalizeSearch(weaponQuery);
-    return FIREARMS.filter((f) => {
-      if (weaponCat !== "ALL" && f.cat !== weaponCat) return false;
-      if (!q) return true;
-      const hay = normalizeSearch(
-        `${getItemName(f)} ${f.name} ${f.mfr} ${getCaliberLabel(f.cal)} ${f.cal} ${WEAPON_CATEGORY_LABELS[f.cat]}`,
-      );
-      return hay.includes(q);
-    }).sort((a, b) => getItemName(a).localeCompare(getItemName(b), "fr"));
-  }, [weaponQuery, weaponCat]);
-
-  // Sidebar saved builds with computed summary stats
-  const savedBuildsWithStats = useMemo(() => {
-    const q = normalizeSearch(buildQuery);
-    return savedBuilds
-      .map((b) => ({
-        build: b,
-        stats: computeBuildStats(b.firearmCid, b.rootChildren, b.ammoCid),
-      }))
-      .filter(({ build, stats: st }) => {
-        if (!st) return false;
-        if (!q) return true;
-        const hay = normalizeSearch(
-          `${build.name} ${getItemName(st.firearm)} ${st.firearm.name} ${getCaliberLabel(st.firearm.cal)} ${build.notes || ""}`,
-        );
-        return hay.includes(q);
-      })
-      .sort((a, b) => b.build.updatedAt - a.build.updatedAt);
-  }, [savedBuilds, buildQuery]);
-
-  // Candidate parts for the currently selected slot
-  const candidateParts = useMemo(() => {
-    if (!activeSlotCtx) return [];
-    const q = normalizeSearch(partQuery);
-
-    // Compute disabled sockets EXCLUDING the part currently mounted in this exact slot (so swapping works properly)
-    const { nextChildren: withoutCurrent } = setPartAtPath(
-      firearm,
-      rootChildren,
-      activeSlotCtx.path,
-      null,
-    );
-    const disabledWithoutCurrent = computeBuildStats(
-      firearmCid,
-      withoutCurrent,
-      ammoCid,
-    )!.disabledSockets;
-
-    const list = activeSlotCtx.slotDef.a
+  // Picker candidate list
+  const pickerCandidates = useMemo(() => {
+    if (!picker || !stats) return [];
+    const q = normalizeSearch(pickerQuery.trim());
+    const list = picker.slot.a
       .map((cid) => PART_BY_CID.get(cid))
-      .filter((p): p is WeaponPart => Boolean(p))
-      .map((part) => {
-        const blocked = isPartDisabledBySockets(part, disabledWithoutCurrent);
-        const vendor = formatPartVendorTag(part);
-        return { part, blocked, vendor };
-      })
-      .filter(({ part, vendor }) => {
-        if (onlyBuyable && vendor.isLootOnly) return false;
+      .filter((p): p is WeaponPart => {
+        if (!p) return false;
+        if (isPartDisabledBySockets(p, stats.disabledSockets)) return false;
+        if (pickerVendorOnly && p.v.length === 0) return false;
         if (!q) return true;
-        const hay = normalizeSearch(
-          `${getItemName(part)} ${part.name} ${part.sn || ""} ${part.mfr} ${vendor.label} ${PART_CATEGORY_LABELS[part.cat] || ""}`,
-        );
-        return hay.includes(q);
+        return normalizeSearch(`${p.name} ${p.nameFr || ""} ${p.mfr}`).includes(q);
       });
 
     list.sort((a, b) => {
-      if (a.blocked !== b.blocked) return a.blocked ? 1 : -1;
-      switch (partSort) {
-        case "recoil":
-          return (b.part.s.recoil ?? -999) - (a.part.s.recoil ?? -999) || a.part.p - b.part.p;
-        case "ergo":
-          return (b.part.s.ergo ?? -999) - (a.part.s.ergo ?? -999) || a.part.p - b.part.p;
-        case "moa": {
-          const aVal = a.part.s.moa ?? a.part.s.moaMod ?? 999;
-          const bVal = b.part.s.moa ?? b.part.s.moaMod ?? 999;
-          return aVal - bVal || a.part.p - b.part.p;
-        }
-        case "price_asc":
-          return a.part.p - b.part.p || getItemName(a.part).localeCompare(getItemName(b.part), "fr");
-        case "weight_asc":
-          return a.part.w - b.part.w || getItemName(a.part).localeCompare(getItemName(b.part), "fr");
-        default:
-          return (
-            a.vendor.minRank - b.vendor.minRank ||
-            a.part.tier - b.part.tier ||
-            getItemName(a.part).localeCompare(getItemName(b.part), "fr")
-          );
-      }
+      if (pickerSort === "price_asc") return a.p - b.p || a.name.localeCompare(b.name);
+      if (pickerSort === "ergo_desc") return (b.s.ergo || 0) - (a.s.ergo || 0);
+      if (pickerSort === "recoil_desc") return (b.s.recoil || 0) - (a.s.recoil || 0);
+      if (pickerSort === "moa_asc")
+        return (a.s.moaMod || 0) - (b.s.moaMod || 0);
+      return getItemName(a).localeCompare(getItemName(b), "fr");
     });
-
     return list;
-  }, [
-    activeSlotCtx,
-    partQuery,
-    partSort,
-    onlyBuyable,
-    firearm,
-    firearmCid,
-    rootChildren,
-    ammoCid,
-  ]);
-
-  // Handlers
-  const handleSelectFirearm = useCallback((fw: WeaponFirearm) => {
-    const starter = buildStarterConfiguration(fw.cid);
-    setActiveBuildId(null);
-    setFirearmCid(fw.cid);
-    setBuildName(`${getItemName(fw)} — Build`);
-    setRootChildren(starter.rootChildren);
-    setAmmoCid(starter.ammoCid);
-    setBuildNotes("");
-    setHasUnsavedChanges(false);
-    setSelectedSlotPathKey(null);
-    setHoveredPartCid(null);
-    setPartQuery("");
-  }, []);
-
-  const handleEquipPart = useCallback(
-    (slotPath: string[], partCid: number | null) => {
-      const { nextChildren, removedNames } = setPartAtPath(
-        firearm,
-        rootChildren,
-        slotPath,
-        partCid,
-      );
-      setRootChildren(nextChildren);
-      setHasUnsavedChanges(true);
-      setHoveredPartCid(null);
-
-      // If equipping a magazine with defaultAmmo and no ammo selected yet, pick it
-      if (partCid !== null && ammoCid === null) {
-        const part = PART_BY_CID.get(partCid);
-        if (part?.s.defAmmo) {
-          const foundAmmo = compatibleAmmos.find((a) => a.id === part.s.defAmmo);
-          if (foundAmmo) setAmmoCid(foundAmmo.cid);
-        }
-      }
-
-      if (removedNames.length > 0) {
-        notify(
-          `Pièce(s) incompatible(s) retirée(s) : ${removedNames.slice(0, 3).join(", ")}${removedNames.length > 3 ? "…" : ""}`,
-        );
-      }
-    },
-    [firearm, rootChildren, ammoCid, compatibleAmmos, notify],
-  );
-
-  const handleApplyStarter = useCallback(() => {
-    const starter = buildStarterConfiguration(firearmCid);
-    setRootChildren(starter.rootChildren);
-    setAmmoCid(starter.ammoCid);
-    setHasUnsavedChanges(true);
-    setSelectedSlotPathKey(null);
-    setHoveredPartCid(null);
-    notify(`Configuration de base appliquée pour ${getItemName(firearm)}`);
-  }, [firearmCid, firearm.name, notify]);
-
-  const handleStripAll = useCallback(() => {
-    setRootChildren({});
-    setHasUnsavedChanges(true);
-    setSelectedSlotPathKey(null);
-    setHoveredPartCid(null);
-    notify(`${getItemName(firearm)} démontée (carcasse nue)`);
-  }, [firearm.name, notify]);
-
-  const handleSaveBuild = useCallback(
-    async (asNew = false) => {
-      const trimmedName = buildName.trim() || `${getItemName(firearm)} — Build`;
-      const now = Date.now();
-      let nextBuilds: WeaponBuild[];
-      let savedId: string;
-
-      if (!asNew && activeBuildId && savedBuilds.some((b) => b.id === activeBuildId)) {
-        savedId = activeBuildId;
-        nextBuilds = savedBuilds.map((b) =>
-          b.id === activeBuildId
-            ? {
-                ...b,
-                name: trimmedName,
-                firearmCid,
-                ammoCid,
-                rootChildren: cloneChildren(rootChildren),
-                notes: buildNotes.trim() || undefined,
-                updatedAt: now,
-              }
-            : b,
-        );
-      } else {
-        savedId = `wb-${now}-${Math.random().toString(36).slice(2, 7)}`;
-        const created: WeaponBuild = {
-          id: savedId,
-          name: trimmedName,
-          firearmCid,
-          ammoCid,
-          rootChildren: cloneChildren(rootChildren),
-          notes: buildNotes.trim() || undefined,
-          characterId: activeChar.id,
-          createdAt: now,
-          updatedAt: now,
-        };
-        nextBuilds = [created, ...savedBuilds];
-      }
-
-      setActiveBuildId(savedId);
-      setBuildName(trimmedName);
-      setHasUnsavedChanges(false);
-      await onSaveBuilds(nextBuilds);
-      notify(`Build sauvegardé en local : « ${trimmedName} »`);
-    },
-    [
-      activeBuildId,
-      activeChar.id,
-      ammoCid,
-      buildName,
-      buildNotes,
-      firearm.name,
-      firearmCid,
-      notify,
-      onSaveBuilds,
-      rootChildren,
-      savedBuilds,
-    ],
-  );
-
-  const handleLoadSavedBuild = useCallback(
-    (b: WeaponBuild) => {
-      setActiveBuildId(b.id);
-      setBuildName(b.name);
-      setFirearmCid(b.firearmCid);
-      setRootChildren(cloneChildren(b.rootChildren));
-      setAmmoCid(b.ammoCid);
-      setBuildNotes(b.notes || "");
-      setHasUnsavedChanges(false);
-      setSelectedSlotPathKey(null);
-      setHoveredPartCid(null);
-      notify(`Build chargé : « ${b.name} »`);
-    },
-    [notify],
-  );
-
-  const handleDuplicateSavedBuild = useCallback(
-    async (b: WeaponBuild) => {
-      const now = Date.now();
-      const dup: WeaponBuild = {
-        ...b,
-        id: `wb-${now}-${Math.random().toString(36).slice(2, 7)}`,
-        name: `${b.name} (copie)`,
-        rootChildren: cloneChildren(b.rootChildren),
-        createdAt: now,
-        updatedAt: now,
-      };
-      await onSaveBuilds([dup, ...savedBuilds]);
-      notify(`Build dupliqué : « ${dup.name} »`);
-    },
-    [onSaveBuilds, savedBuilds, notify],
-  );
-
-  const handleDeleteSavedBuild = useCallback(
-    async (b: WeaponBuild) => {
-      const next = savedBuilds.filter((x) => x.id !== b.id);
-      if (activeBuildId === b.id) {
-        setActiveBuildId(null);
-        setHasUnsavedChanges(true);
-      }
-      await onSaveBuilds(next);
-      notify(`Build supprimé : « ${b.name} »`);
-    },
-    [activeBuildId, onSaveBuilds, savedBuilds, notify],
-  );
-
-  const handleCopyShareCode = useCallback(
-    async (code: string, label = "Code de build") => {
-      if (!code) return;
-      await copyToClipboardSafe(code);
-      notify(`${label} copié dans le presse-papiers !`);
-    },
-    [notify],
-  );
-
-  const handleImportCode = useCallback(
-    async (saveImmediately: boolean) => {
-      if (!importPreview || !importPreview.ok) return;
-      const { decoded } = importPreview;
-      setFirearmCid(decoded.firearmCid);
-      setRootChildren(cloneChildren(decoded.rootChildren));
-      setAmmoCid(decoded.ammoCid);
-      setBuildName(decoded.name);
-      setBuildNotes("");
-      setSelectedSlotPathKey(null);
-      setHoveredPartCid(null);
-
-      if (saveImmediately) {
-        const now = Date.now();
-        const newBuild: WeaponBuild = {
-          id: `wb-${now}-${Math.random().toString(36).slice(2, 7)}`,
-          name: decoded.name,
-          firearmCid: decoded.firearmCid,
-          ammoCid: decoded.ammoCid,
-          rootChildren: cloneChildren(decoded.rootChildren),
-          characterId: activeChar.id,
-          createdAt: now,
-          updatedAt: now,
-        };
-        setActiveBuildId(newBuild.id);
-        setHasUnsavedChanges(false);
-        await onSaveBuilds([newBuild, ...savedBuilds]);
-        notify(`Build importé et sauvegardé : « ${decoded.name} »`);
-      } else {
-        setActiveBuildId(null);
-        setHasUnsavedChanges(true);
-        notify(`Build importé dans l'éditeur : « ${decoded.name} »`);
-      }
-      setImportInput("");
-      setShareModalOpen(false);
-    },
-    [importPreview, activeChar.id, onSaveBuilds, savedBuilds, notify],
-  );
-
-  const handleOpenWikiItem = useCallback(
-    (name: string, wikiName?: string) => {
-      const match =
-        (wikiName ? wikiByName.get(wikiName.toLowerCase()) : undefined) ??
-        wikiByName.get(name.toLowerCase());
-      if (match) {
-        onOpenWikiEntry(match);
-      } else {
-        notify(`Aucune fiche Wiki trouvée pour « ${name} »`);
-      }
-    },
-    [wikiByName, onOpenWikiEntry, notify],
-  );
-
-  const handleSendBuildToTodo = useCallback(() => {
-    const itemsMap = new Map<string, { item: string; enName?: string; qty: number }>();
-    const add = (frName: string, enName: string) => {
-      const prev = itemsMap.get(frName);
-      if (prev) prev.qty += 1;
-      else itemsMap.set(frName, { item: frName, enName, qty: 1 });
-    };
-    add(getItemName(firearm), firearm.name);
-    for (const mp of stats.mountedParts) {
-      if (!mp.welded) add(getItemName(mp.part), mp.part.name);
-    }
-    onPushPartsToTodo(
-      `Build : ${buildName.trim() || getItemName(firearm)}`,
-      Array.from(itemsMap.values()),
-    );
-  }, [firearm.name, stats.mountedParts, buildName, onPushPartsToTodo]);
-
-  // Helper to render stat delta pill when hovering a candidate part
-  const renderDelta = (
-    current: number | null,
-    preview: number | null,
-    opts: {
-      unit?: string;
-      decimals?: number;
-      lowerIsBetter?: boolean;
-      prefix?: string;
-    } = {},
-  ) => {
-    if (current === null || preview === null) return null;
-    const diff = Math.round((preview - current) * 1000) / 1000;
-    if (Math.abs(diff) < 0.005) return null;
-    const isGood = opts.lowerIsBetter ? diff < 0 : diff > 0;
-    const sign = diff > 0 ? "+" : "";
-    const formatted =
-      opts.decimals !== undefined
-        ? diff.toFixed(opts.decimals)
-        : String(Math.round(diff * 10) / 10);
-    return (
-      <span
-        className={`wb-delta ${isGood ? "wb-delta-good" : "wb-delta-bad"}`}
-      >
-        {sign}
-        {opts.prefix || ""}
-        {formatted}
-        {opts.unit || ""}
-      </span>
-    );
-  };
+  }, [picker, stats, pickerQuery, pickerSort, pickerVendorOnly]);
 
   // Recursive slot tree renderer
   const renderSlotNodes = (
-    _parentName: string,
+    parentName: string,
     slots: WeaponSlotDef[],
     children: Record<string, BuildNode>,
     parentPath: string[],
     depth: number,
-  ) => {
+  ): React.ReactNode => {
+    if (!stats) return null;
     const sorted = [...slots].sort(
       (a, b) => getSlotSortOrder(a) - getSlotSortOrder(b),
     );
 
     return sorted.map((sl) => {
+      if (isSlotDisabled(sl, stats.disabledSockets)) return null;
       const path = [...parentPath, sl.s];
-      const pathKey = path.join("/");
+      const pathKey = path.join(">");
       const node = children[sl.s];
       const part = node ? PART_BY_CID.get(node.partCid) : undefined;
-      const disabled = isSlotDisabled(sl, stats.disabledSockets);
-      const isSelected = selectedSlotPathKey === pathKey;
-      const isCriticalMissing = Boolean(sl.c) && !node && !disabled;
+      const isMissingCritical = Boolean(sl.c && !part);
       const isWelded = Boolean(sl.w);
-      const partChips = part ? getPartStatChips(part).slice(0, 3) : [];
-      const vendorTag = part ? formatPartVendorTag(part) : null;
-      const slotPartImg = part ? buildWikiImageUrl(wikiPath, part.img) : null;
+      const bestVendor = part?.v?.length
+        ? [...part.v].sort((a, b) => a.r - b.r || a.p - b.p)[0]
+        : null;
+      const imgUrl = part ? getItemImageUrl(part.img) : null;
+      const partStatTags = part ? renderPartStatTags(part) : [];
 
       return (
-        <div key={pathKey} className="wb-slot-branch">
+        <React.Fragment key={pathKey}>
           <div
-            className={`wb-slot-row ${isSelected ? "active" : ""} ${
-              isCriticalMissing ? "missing-critical" : ""
-            } ${disabled ? "disabled" : ""} ${part ? "filled" : "empty"}`}
-            style={{ marginLeft: depth * 16 }}
-            onClick={() => {
-              if (disabled || isWelded) return;
-              setSelectedSlotPathKey(pathKey);
-              setPartQuery("");
-              setHoveredPartCid(null);
-            }}
+            className={`slot-row ${isMissingCritical ? "missing-critical" : ""}`}
+            style={{ marginLeft: depth * 18 }}
           >
-            {slotPartImg && (
-              <div className="wb-slot-thumb-box">
+            <div
+              className="slot-thumb"
+              onClick={() => {
+                if (imgUrl && part) {
+                  onOpenLightbox({ src: imgUrl, alt: getItemName(part) });
+                }
+              }}
+              style={{ cursor: imgUrl ? "zoom-in" : "default" }}
+            >
+              {imgUrl ? (
                 <img
-                  src={slotPartImg}
-                  alt={part?.name || ""}
-                  className="wb-slot-thumb"
+                  src={imgUrl}
+                  alt={part ? getItemName(part) : ""}
                   loading="lazy"
                   onError={(e) => {
-                    const box = e.currentTarget.parentElement;
-                    if (box) box.style.display = "none";
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
                   }}
                 />
-              </div>
-            )}
-            <div className="wb-slot-row-main">
-              <div className="wb-slot-header-line">
-                {depth > 0 && <ChevronRight size={12} className="wb-tree-arrow" />}
-                <span className="wb-slot-label">{getSlotLabel(sl.s)}</span>
+              ) : (
+                <Crosshair size={16} style={{ color: "var(--text-muted)", opacity: 0.45 }} />
+              )}
+            </div>
+
+            <div className="slot-info">
+              <div className="slot-kicker">
+                <span>{getSlotLabel(sl.s)}</span>
                 {sl.c && (
-                  <span
-                    className={`wb-mini-badge ${
-                      part ? "wb-badge-ok" : "wb-badge-crit"
-                    }`}
-                    title="Pièce critique requise pour que l'arme fonctionne"
-                  >
-                    {part ? "Critique ✓" : "Critique !"}
+                  <span className={`tag ${part ? "" : "tag-crimson"}`} style={{ fontSize: 9.5 }}>
+                    Critique
                   </span>
                 )}
                 {isWelded && (
-                  <span className="wb-mini-badge wb-badge-muted">
-                    <Lock size={10} /> Intégré
+                  <span className="tag" style={{ fontSize: 9.5 }}>
+                    <Lock size={9} /> Intégré
                   </span>
                 )}
-                {disabled && (
-                  <span className="wb-mini-badge wb-badge-disabled">
-                    <Ban size={10} /> Bloqué
-                  </span>
-                )}
-                {!part && !disabled && !isWelded && (
-                  <span className="wb-mini-badge wb-badge-count">
-                    {sl.a.length} compatible{sl.a.length > 1 ? "s" : ""}
+                {part && (
+                  <span className="mono" style={{ fontSize: 10.5 }}>
+                    {bestVendor
+                      ? `${bestVendor.v} R.${bestVendor.r} • ${formatUsdPrice(bestVendor.p)}`
+                      : "Butin"}
                   </span>
                 )}
               </div>
 
-              {part ? (
-                <div className="wb-slot-part-line">
-                  <span className="wb-slot-part-name">{getItemName(part)}</span>
-                  <div className="wb-slot-part-meta">
-                    {vendorTag && (
-                      <span
-                        className={`wb-mini-badge ${
-                          vendorTag.isLootOnly ? "wb-badge-loot" : "wb-badge-vendor"
-                        }`}
-                      >
-                        {vendorTag.label}
-                      </span>
-                    )}
-                    <span className="wb-slot-price">{formatUsdPrice(part.p)}</span>
-                    <span className="wb-slot-weight">{part.w.toFixed(2)} kg</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="wb-slot-empty-hint">
-                  {disabled
-                    ? "Incompatible avec une pièce déjà montée"
-                    : "Cliquer pour choisir un accessoire…"}
-                </div>
-              )}
+              <div className="slot-part-name">
+                {part ? (
+                  getItemName(part)
+                ) : (
+                  <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
+                    Emplacement vide ({sl.a.length} compatible{sl.a.length > 1 ? "s" : ""})
+                  </span>
+                )}
+              </div>
 
-              {partChips.length > 0 && (
-                <div className="wb-chip-row" style={{ marginTop: 4 }}>
-                  {partChips.map((ch, idx) => (
-                    <span key={idx} className={`wb-stat-chip wb-chip-${ch.tone}`}>
-                      {ch.label}
+              {partStatTags.length > 0 && (
+                <div className="slot-stats-inline">
+                  {partStatTags.map((t) => (
+                    <span
+                      key={t.label}
+                      className={`tag ${
+                        t.tone === "emerald"
+                          ? "tag-emerald"
+                          : t.tone === "crimson"
+                            ? "tag-crimson"
+                            : t.tone === "cyan"
+                              ? "tag-cyan"
+                              : ""
+                      } mono`}
+                      style={{ fontSize: 10 }}
+                    >
+                      {t.label}
                     </span>
                   ))}
                 </div>
               )}
             </div>
 
-            {part && !isWelded && (
-              <button
-                className="wb-unmount-btn"
-                title="Retirer cette pièce"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEquipPart(path, null);
-                }}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          {part && part.slots && part.slots.length > 0 && (
-            <div className="wb-slot-children">
-              {renderSlotNodes(
-                part.name,
-                part.slots,
-                node!.children,
-                path,
-                depth + 1,
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+              {part && (
+                <button
+                  className="btn btn-ghost btn-icon btn-xs"
+                  onClick={() => onOpenWiki(part.wiki || part.name)}
+                  title="Ouvrir dans le Wiki"
+                >
+                  <BookOpen size={13} />
+                </button>
+              )}
+              {!isWelded && (
+                <>
+                  <button
+                    className={`btn btn-xs ${part ? "" : "btn-primary"}`}
+                    onClick={() => {
+                      setPickerQuery("");
+                      setPicker({
+                        path,
+                        slot: sl,
+                        parentName,
+                        currentPartCid: part ? part.cid : null,
+                      });
+                    }}
+                  >
+                    {part ? "Changer" : "Monter"}
+                  </button>
+                  {part && (
+                    <button
+                      className="btn btn-ghost btn-icon btn-xs"
+                      onClick={() => handleEquipPart(path, null)}
+                      title="Retirer cette pièce"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </>
               )}
             </div>
-          )}
-        </div>
+          </div>
+
+          {part &&
+            node &&
+            part.slots &&
+            part.slots.length > 0 &&
+            renderSlotNodes(
+              getItemName(part),
+              part.slots,
+              node.children,
+              path,
+              depth + 1,
+            )}
+        </React.Fragment>
       );
     });
   };
 
-  const heroImageUrl = buildWikiImageUrl(wikiPath, firearm.img);
-  const firearmVendor = formatFirearmVendorTag(firearm);
-  const hasWikiEntry = Boolean(
-    (firearm.wiki && wikiByName.has(firearm.wiki.toLowerCase())) ||
-      wikiByName.has(firearm.name.toLowerCase()),
-  );
-
-  // Normalized bar values for visual stat gauges
-  const recoilBarPct = Math.max(0, Math.min(100, stats.recoilControl * 1.4));
-  const ergoBarPct = Math.max(0, Math.min(100, ((stats.ergonomics + 40) / 110) * 100));
-  const moaBarPct =
-    stats.effectiveMoa !== null
-      ? Math.max(5, Math.min(100, 100 - ((stats.effectiveMoa - 0.5) / 8) * 100))
-      : 0;
+  const heroImg = getItemImageUrl(firearm.img);
 
   return (
-    <div className="wb-layout">
-      {/* ==================== LEFT SIDEBAR ==================== */}
-      <aside className="wb-sidebar">
-        <div className="wb-sidebar-tabs">
+    <section className="workspace">
+      <header className="workspace-header">
+        <div className="workspace-title-group">
+          <h1 className="workspace-title">Armurerie</h1>
+          <span className="workspace-subtitle">
+            {FIREARMS.length} armes • Constructeur modulaire & balistique
+          </span>
+        </div>
+
+        <div className="workspace-actions">
           <button
-            className={`wb-seg-btn ${sidebarMode === "weapons" ? "active" : ""}`}
-            onClick={() => setSidebarMode("weapons")}
+            className="btn btn-sm"
+            onClick={() => {
+              setImportError("");
+              setImportCode("");
+              setImportOpen(true);
+            }}
           >
-            <Crosshair size={14} /> Armes ({FIREARMS.length})
+            <Download size={13} />
+            Importer code
           </button>
           <button
-            className={`wb-seg-btn ${sidebarMode === "builds" ? "active" : ""}`}
-            onClick={() => setSidebarMode("builds")}
+            className="btn btn-sm"
+            onClick={() => setShareOpen(true)}
+            disabled={!stats}
           >
-            <FolderOpen size={14} /> Mes Builds ({savedBuilds.length})
+            <Share2 size={13} />
+            Partager
+          </button>
+          <button className="btn btn-primary btn-sm" onClick={handleSaveBuild}>
+            <Save size={13} />
+            {activeBuildId ? "Mettre à jour" : "Sauvegarder"}
           </button>
         </div>
+      </header>
 
-        {sidebarMode === "weapons" ? (
-          <>
-            <div className="wb-sidebar-controls">
-              <div className="wb-search-wrap">
-                <Search size={14} className="wb-search-icon" />
-                <input
-                  className="input wb-search-input"
-                  placeholder="Arme, calibre, fabricant…"
-                  value={weaponQuery}
-                  onChange={(e) => setWeaponQuery(e.target.value)}
-                />
-              </div>
-              <div className="wb-cat-pills">
-                <button
-                  className={`wb-pill ${weaponCat === "ALL" ? "active" : ""}`}
-                  onClick={() => setWeaponCat("ALL")}
-                >
-                  Toutes
-                </button>
-                {WEAPON_CATEGORY_ORDER.map((cat) => (
-                  <button
-                    key={cat}
-                    className={`wb-pill ${weaponCat === cat ? "active" : ""}`}
-                    onClick={() => setWeaponCat(cat)}
-                  >
-                    {cat === "AssaultRifle"
-                      ? "Assaut"
-                      : cat === "Rifle"
-                        ? "DMR/Sniper"
-                        : cat === "SMG"
-                          ? "PM"
-                          : cat === "Shotgun"
-                            ? "Pompe"
-                            : "Pistolet"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="wb-sidebar-list">
-              {filteredFirearms.map((fw) => {
-                const isActive = fw.cid === firearmCid;
-                const vInfo = formatFirearmVendorTag(fw);
-                const fwImg = buildWikiImageUrl(wikiPath, fw.img);
-                return (
-                  <div
-                    key={fw.id}
-                    className={`wb-weapon-card ${isActive ? "active" : ""}`}
-                    onClick={() => handleSelectFirearm(fw)}
-                  >
-                    <div className="wb-weapon-card-row">
-                      {fwImg && (
-                        <div className="wb-weapon-thumb-box">
-                          <img
-                            src={fwImg}
-                            alt=""
-                            className="wb-weapon-thumb"
-                            loading="lazy"
-                            onError={(e) => {
-                              const box = e.currentTarget.parentElement;
-                              if (box) box.style.display = "none";
-                            }}
-                          />
-                        </div>
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="wb-weapon-card-top">
-                          <span className="wb-weapon-card-name">{getItemName(fw)}</span>
-                          <span className="wb-weapon-card-price">
-                            {formatUsdPrice(fw.p)}
-                          </span>
-                        </div>
-                        <div className="wb-weapon-card-sub">
-                          <span>{getCaliberLabel(fw.cal)}</span>
-                          <span>•</span>
-                          <span>{fw.rpm} RPM</span>
-                          <span>•</span>
-                          <span className={vInfo.isLootOnly ? "wb-text-amber" : ""}>
-                            {vInfo.label}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              {filteredFirearms.length === 0 && (
-                <div className="wb-empty-state">
-                  Aucune arme ne correspond à « {weaponQuery} ».
-                </div>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="wb-sidebar-controls">
-              <div className="wb-search-wrap">
-                <Search size={14} className="wb-search-icon" />
-                <input
-                  className="input wb-search-input"
-                  placeholder="Filtrer mes builds sauvegardés…"
-                  value={buildQuery}
-                  onChange={(e) => setBuildQuery(e.target.value)}
-                />
-              </div>
+      <div className="armory-layout">
+        {/* LEFT: Arsenal & Saved Builds */}
+        <aside className="armory-col-left">
+          <div style={{ padding: 10, borderBottom: "1px solid var(--border-subtle)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="segmented" style={{ width: "100%" }}>
               <button
-                className="btn btn-accent"
-                style={{ width: "100%", justifyContent: "center" }}
-                onClick={() => setShareModalOpen(true)}
+                className={`segmented-btn ${leftTab === "firearms" ? "active" : ""}`}
+                style={{ flex: 1, justifyContent: "center" }}
+                onClick={() => setLeftTab("firearms")}
               >
-                <Download size={14} /> Importer un code (LCW1-…)
+                Armes ({FIREARMS.length})
+              </button>
+              <button
+                className={`segmented-btn ${leftTab === "builds" ? "active" : ""}`}
+                style={{ flex: 1, justifyContent: "center" }}
+                onClick={() => setLeftTab("builds")}
+              >
+                Builds ({builds.length})
               </button>
             </div>
 
-            <div className="wb-sidebar-list">
-              {savedBuildsWithStats.map(({ build, stats: bStats }) => {
-                if (!bStats) return null;
-                const isActive = build.id === activeBuildId;
-                return (
-                  <div
-                    key={build.id}
-                    className={`wb-saved-card ${isActive ? "active" : ""}`}
-                    onClick={() => handleLoadSavedBuild(build)}
-                  >
-                    <div className="wb-saved-card-top">
-                      <div style={{ minWidth: 0 }}>
-                        <div className="wb-saved-card-name">{build.name}</div>
-                        <div className="wb-saved-card-sub">
-                          {getItemName(bStats.firearm)} • {getCaliberLabel(bStats.firearm.cal)}
-                        </div>
-                      </div>
-                      {!bStats.isOperational && (
-                        <span title="Arme non fonctionnelle (pièce critique manquante)">
-                          <AlertTriangle size={14} color="#ef4444" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="wb-chip-row" style={{ marginTop: 6 }}>
-                      <span className="wb-stat-chip wb-chip-blue">
-                        {bStats.effectiveMoa !== null
-                          ? `${bStats.effectiveMoa.toFixed(2)} MOA`
-                          : "MOA —"}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-green">
-                        Recul {formatSignedPercent(bStats.recoilControl)}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-amber">
-                        Ergo {formatSignedPercent(bStats.ergonomics)}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-neutral">
-                        {formatUsdPrice(bStats.totalPrice)}
-                      </span>
-                    </div>
-                    <div className="wb-saved-card-actions">
-                      <button
-                        className="btn btn-sm"
-                        title="Copier le code de partage sans serveur"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          try {
-                            const code = encodeBuildCode(build);
-                            handleCopyShareCode(code, `Code de « ${build.name} »`);
-                          } catch {
-                            notify("Impossible d'encoder ce build.");
-                          }
-                        }}
-                      >
-                        <Share2 size={12} /> Code
-                      </button>
-                      <button
-                        className="btn btn-sm"
-                        title="Dupliquer ce build"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDuplicateSavedBuild(build);
-                        }}
-                      >
-                        <Copy size={12} />
-                      </button>
-                      <button
-                        className="btn btn-sm btn-red"
-                        title="Supprimer ce build"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteSavedBuild(build);
-                        }}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {savedBuildsWithStats.length === 0 && (
-                <div className="wb-empty-state">
-                  {savedBuilds.length === 0
-                    ? "Aucun build sauvegardé en local pour le moment. Configure une arme et clique sur « Sauvegarder » !"
-                    : `Aucun build trouvé pour « ${buildQuery} ».`}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </aside>
-
-      {/* ==================== CENTER WORKBENCH ==================== */}
-      <section className="wb-center">
-        {/* Top Build Toolbar */}
-        <div className="wb-toolbar">
-          <div className="wb-toolbar-left">
-            <input
-              className="input wb-name-input"
-              value={buildName}
-              onChange={(e) => {
-                setBuildName(e.target.value);
-                setHasUnsavedChanges(true);
-              }}
-              placeholder="Nom de ton build (ex. M4A1 CQB Silencieux)…"
-              maxLength={48}
-            />
-            {stats.isOperational ? (
-              <span className="tag tag-green" title="Toutes les pièces critiques sont montées">
-                <CheckCircle2 size={12} /> Opérationnelle
-              </span>
-            ) : (
-              <span
-                className="tag tag-red"
-                title={`Manque : ${stats.missingCriticalSlots.map((m) => `${m.slotLabel} (${m.parentName})`).join(", ")}`}
-              >
-                <AlertTriangle size={12} /> {stats.missingCriticalSlots.length} critique(s) manquante(s)
-              </span>
-            )}
-            {hasUnsavedChanges && (
-              <span className="wb-unsaved-dot" title="Modifications non sauvegardées">
-                • modifié
-              </span>
-            )}
-          </div>
-
-          <div className="wb-toolbar-actions">
-            <button
-              className="btn btn-accent"
-              onClick={() => handleSaveBuild(false)}
-              title="Sauvegarder ce build en local sur ta machine"
-            >
-              <Save size={14} /> {activeBuildId ? "Mettre à jour" : "Sauvegarder"}
-            </button>
-            {activeBuildId && (
-              <button
-                className="btn"
-                onClick={() => handleSaveBuild(true)}
-                title="Enregistrer comme un nouveau build séparé"
-              >
-                <Copy size={14} /> Enregistrer sous…
-              </button>
-            )}
-            <button
-              className="btn btn-green"
-              onClick={() => setShareModalOpen(true)}
-              title="Partager ou importer un build avec un code sans serveur (LCW1-…)"
-            >
-              <Share2 size={14} /> Partager / Importer
-            </button>
-            <button
-              className="btn"
-              onClick={handleApplyStarter}
-              title="Monter automatiquement une configuration fonctionnelle de base"
-            >
-              <Sparkles size={14} /> Config de base
-            </button>
-            <button
-              className="btn"
-              onClick={handleStripAll}
-              title="Retirer tous les accessoires (carcasse nue)"
-            >
-              <RotateCcw size={14} /> Démonter
-            </button>
-          </div>
-        </div>
-
-        {/* Weapon Hero Header + Ammo selector */}
-        <div className="wb-hero">
-          <div className="wb-hero-visual">
-            {heroImageUrl && !imgFailed ? (
-              <img
-                src={heroImageUrl}
-                alt={firearm.name}
-                className="wb-hero-img"
-                onError={() => setImgFailed(true)}
-              />
-            ) : (
-              <div className="wb-hero-placeholder">
-                <Crosshair size={30} />
-              </div>
-            )}
-          </div>
-
-          <div className="wb-hero-info">
-            <div className="wb-hero-title-row">
-              <h2 className="wb-hero-title">{getItemName(firearm)}</h2>
-              <span className="tag tag-amber">
-                {WEAPON_CATEGORY_LABELS[firearm.cat]}
-              </span>
-              <span className="tag tag-blue">{getCaliberLabel(firearm.cal)}</span>
-              <span
-                className={`tag ${
-                  firearmVendor.isLootOnly ? "tag-red" : "tag-green"
-                }`}
-              >
-                {firearmVendor.label}
-              </span>
-              {hasWikiEntry && (
-                <button
-                  className="btn btn-sm"
-                  onClick={() => handleOpenWikiItem(firearm.name, firearm.wiki)}
-                  title="Ouvrir la fiche de cette arme dans le Wiki"
-                >
-                  <BookOpen size={12} /> Fiche Wiki
-                </button>
-              )}
-            </div>
-
-            <div className="wb-hero-meta">
-              <span>Fabricant : <strong>{firearm.mfr || "—"}</strong></span>
-              <span>•</span>
-              <span>Mode : <strong>{getFireModeLabel(firearm)}</strong></span>
-              <span>•</span>
-              <span>Cadence base : <strong>{firearm.rpm} RPM</strong></span>
-              <span>•</span>
-              <span>Carcasse : <strong>{firearm.w.toFixed(2)} kg</strong> ({firearm.grid || "—"})</span>
-              <span>•</span>
-              <span>Prix carcasse : <strong>{formatUsdPrice(firearm.p)}</strong></span>
-              {firearm.dur > 0 && (
-                <>
-                  <span>•</span>
-                  <span>Durabilité : <strong>{firearm.dur.toLocaleString("fr-FR")} tirs</strong></span>
-                </>
-              )}
-            </div>
-
-            <div className="wb-hero-ammo-row">
-              <label className="wb-ammo-label">
-                <Shield size={13} /> Munition :
-              </label>
-              <select
-                className="select wb-ammo-select"
-                value={ammoCid === null ? "" : String(ammoCid)}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setAmmoCid(val === "" ? null : Number(val));
-                  setHasUnsavedChanges(true);
-                }}
-              >
-                <option value="">— Aucune munition sélectionnée —</option>
-                {compatibleAmmos.map((a) => (
-                  <option key={a.id} value={a.cid}>
-                    {getItemName(a)} — {a.vel} m/s • Arrêté par {formatArmorClass(a.armor)} • {formatUsdPrice(a.p)}/balle
-                  </option>
-                ))}
-              </select>
-              <button
-                className="btn btn-sm"
-                onClick={handleSendBuildToTodo}
-                title={`Envoyer toutes les pièces de ce build dans la To-Do de ${activeChar.name}`}
-              >
-                <PlusCircle size={13} /> Envoyer à la To-Do
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Missing critical slots alert banner */}
-        {!stats.isOperational && (
-          <div className="wb-alert-banner">
-            <AlertTriangle size={15} />
-            <div>
-              <strong>Arme non fonctionnelle — emplacements critiques vides :</strong>{" "}
-              {stats.missingCriticalSlots.map((m, idx) => (
-                <button
-                  key={m.path.join("/")}
-                  className="wb-alert-slot-link"
-                  onClick={() => {
-                    setSelectedSlotPathKey(m.path.join("/"));
-                    setPartQuery("");
-                  }}
-                >
-                  {idx > 0 ? ", " : ""}
-                  {m.slotLabel} ({m.parentName})
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Dual Workspace: Slot Tree (Left) + Part Picker or Full Parts Stats Table (Right) */}
-        <div className="wb-workbench-split">
-          {/* Recursive Slot Tree */}
-          <div className="wb-pane wb-tree-pane">
-            <div className="wb-pane-header">
-              <div className="wb-pane-title">
-                <Wrench size={14} /> Emplacements ({stats.mountedParts.length} montés)
-              </div>
-              <span className="wb-pane-hint">Clique un emplacement pour modifier</span>
-            </div>
-            <div className="wb-pane-scroll">
-              {renderSlotNodes(firearm.name, firearm.slots, rootChildren, [], 0)}
-            </div>
-          </div>
-
-          {/* Right sub-pane: Part Picker (when a slot is selected) OR Complete Parts Breakdown Table */}
-          <div className="wb-pane wb-picker-pane">
-            {activeSlotCtx ? (
+            {leftTab === "firearms" && (
               <>
-                <div className="wb-pane-header">
-                  <div style={{ minWidth: 0 }}>
-                    <div className="wb-pane-title">
-                      <Sliders size={14} /> {getSlotLabel(activeSlotCtx.slotDef.s)}
-                    </div>
-                    <div className="wb-pane-sub">
-                      Sur : <strong>{activeSlotCtx.parentName}</strong> • {candidateParts.length} accessoire(s)
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setSelectedSlotPathKey(null);
-                      setHoveredPartCid(null);
-                    }}
-                    title="Fermer le sélecteur et afficher le détail complet des pièces montées"
-                  >
-                    <X size={13} /> Fermer
-                  </button>
-                </div>
-
-                <div className="wb-picker-filters">
-                  <div className="wb-search-wrap" style={{ flex: 1 }}>
-                    <Search size={13} className="wb-search-icon" />
-                    <input
-                      className="input wb-search-input"
-                      placeholder="Chercher un accessoire, marchand, fabricant…"
-                      value={partQuery}
-                      onChange={(e) => setPartQuery(e.target.value)}
-                      autoFocus
-                    />
-                  </div>
-                  <select
-                    className="select wb-sort-select"
-                    value={partSort}
-                    onChange={(e) => setPartSort(e.target.value as PartSortMode)}
-                    title="Trier les accessoires"
-                  >
-                    <option value="default">Tri : Rang / Nom</option>
-                    <option value="recoil">Tri : Meilleur Recul</option>
-                    <option value="ergo">Tri : Meilleure Ergo</option>
-                    <option value="moa">Tri : Meilleure Précision (MOA)</option>
-                    <option value="price_asc">Tri : Prix croissant</option>
-                    <option value="weight_asc">Tri : Poids croissant</option>
-                  </select>
-                  <label className="wb-check-label" title="Masquer les pièces butin uniquement">
-                    <input
-                      type="checkbox"
-                      checked={onlyBuyable}
-                      onChange={(e) => setOnlyBuyable(e.target.checked)}
-                    />
-                    Marchands
-                  </label>
-                </div>
-
-                <div
-                  className="wb-pane-scroll"
-                  onMouseLeave={() => setHoveredPartCid(null)}
-                >
-                  {activeSlotCtx.currentPartCid !== null && (
-                    <div
-                      className="wb-candidate-card wb-candidate-remove"
-                      onClick={() => handleEquipPart(activeSlotCtx.path, null)}
+                <div className="search-box">
+                  <Search size={13} className="search-box-icon" />
+                  <input
+                    type="text"
+                    className="field-input"
+                    placeholder="M4A1, AK-12, DDM4..."
+                    value={weaponQuery}
+                    onChange={(e) => setWeaponQuery(e.target.value)}
+                  />
+                  {weaponQuery && (
+                    <button
+                      className="search-box-clear"
+                      onClick={() => setWeaponQuery("")}
                     >
-                      <X size={14} /> Retirer l'accessoire actuellement monté
-                    </div>
+                      <X size={12} />
+                    </button>
                   )}
-
-                  {candidateParts.map(({ part, blocked, vendor }) => {
-                    const isEquipped = activeSlotCtx.currentPartCid === part.cid;
-                    const chips = getPartStatChips(part);
-                    const partImg = buildWikiImageUrl(wikiPath, part.img);
-                    const partWikiMatch =
-                      (part.wiki && wikiByName.has(part.wiki.toLowerCase())) ||
-                      wikiByName.has(part.name.toLowerCase());
-
-                    return (
-                      <div
-                        key={part.id}
-                        className={`wb-candidate-card ${isEquipped ? "equipped" : ""} ${
-                          blocked ? "blocked" : ""
-                        }`}
-                        onMouseEnter={() => {
-                          if (!blocked) setHoveredPartCid(part.cid);
-                        }}
-                        onClick={() => {
-                          if (blocked) {
-                            notify(
-                              `« ${getItemName(part)} » est bloqué par une autre pièce montée.`,
-                            );
-                            return;
-                          }
-                          handleEquipPart(activeSlotCtx.path, part.cid);
-                        }}
-                      >
-                        <div className="wb-candidate-top">
-                          <div className="wb-candidate-head">
-                            {partImg && (
-                              <div className="wb-candidate-thumb-box">
-                                <img
-                                  src={partImg}
-                                  alt={part.name}
-                                  className="wb-candidate-thumb"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    const box = e.currentTarget.parentElement;
-                                    if (box) box.style.display = "none";
-                                  }}
-                                />
-                              </div>
-                            )}
-                            <div style={{ minWidth: 0 }}>
-                              <div className="wb-candidate-name">
-                                {getItemName(part)}
-                                {isEquipped && (
-                                  <span className="wb-mini-badge wb-badge-ok" style={{ marginLeft: 6 }}>
-                                    Monté
-                                  </span>
-                                )}
-                                {blocked && (
-                                  <span className="wb-mini-badge wb-badge-disabled" style={{ marginLeft: 6 }}>
-                                    Conflit
-                                  </span>
-                                )}
-                              </div>
-                              <div className="wb-candidate-sub">
-                                <span>{part.mfr || "—"}</span>
-                                <span>•</span>
-                                <span
-                                  className={
-                                    vendor.isLootOnly ? "wb-text-amber" : "wb-text-green"
-                                  }
-                                >
-                                  {vendor.label}
-                                </span>
-                                {part.slots && part.slots.length > 0 && (
-                                  <>
-                                    <span>•</span>
-                                    <span>
-                                      +{part.slots.length} emplacement{part.slots.length > 1 ? "s" : ""}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="wb-candidate-right">
-                            <div className="wb-candidate-price">
-                              {formatUsdPrice(part.p)}
-                            </div>
-                            <div className="wb-candidate-weight">
-                              {part.w.toFixed(3)} kg
-                            </div>
-                            {partWikiMatch && (
-                              <button
-                                className="wb-icon-link"
-                                title="Voir la fiche Wiki"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenWikiItem(part.name, part.wiki);
-                                }}
-                              >
-                                <BookOpen size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="wb-chip-row" style={{ marginTop: 6 }}>
-                          {chips.length > 0 ? (
-                            chips.map((ch, idx) => (
-                              <span
-                                key={idx}
-                                className={`wb-stat-chip wb-chip-${ch.tone}`}
-                              >
-                                {ch.label}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="wb-stat-chip wb-chip-neutral">
-                              Support / Structure
-                            </span>
-                          )}
-                          {part.s.dur && part.s.dur > 0 && (
-                            <span className="wb-stat-chip wb-chip-neutral">
-                              Dur. {part.s.dur.toLocaleString("fr-FR")}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {candidateParts.length === 0 && (
-                    <div className="wb-empty-state">
-                      Aucun accessoire compatible trouvé avec ces filtres.
-                    </div>
-                  )}
+                </div>
+                <div className="chip-row">
+                  <button
+                    className={`chip ${catFilter === "ALL" ? "active" : ""}`}
+                    onClick={() => setCatFilter("ALL")}
+                  >
+                    Tout
+                  </button>
+                  {WEAPON_CATEGORY_ORDER.map((cat) => (
+                    <button
+                      key={cat}
+                      className={`chip ${catFilter === cat ? "active" : ""}`}
+                      onClick={() => setCatFilter(cat)}
+                    >
+                      {WEAPON_CATEGORY_LABELS[cat].split(" /")[0]}
+                    </button>
+                  ))}
                 </div>
               </>
-            ) : (
-              <>
-                <div className="wb-pane-header">
-                  <div className="wb-pane-title">
-                    <Layers size={14} /> Détail complet des accessoires montés
-                  </div>
-                  <span className="wb-pane-hint">
-                    {stats.mountedParts.length} pièce(s) + carcasse
-                  </span>
-                </div>
-                <div className="wb-pane-scroll">
-                  {/* Base firearm breakdown row */}
-                  <div className="wb-breakdown-card wb-breakdown-base">
-                    <div className="wb-breakdown-top">
-                      <div className="wb-breakdown-head">
-                        {heroImageUrl && !imgFailed && (
-                          <div className="wb-breakdown-thumb-box">
-                            <img
-                              src={heroImageUrl}
-                              alt={firearm.name}
-                              className="wb-breakdown-thumb"
-                              loading="lazy"
-                            />
-                          </div>
-                        )}
-                        <div>
-                          <span className="wb-mini-badge wb-badge-vendor">Base</span>{" "}
-                          <strong>{getItemName(firearm)}</strong>
-                        </div>
-                      </div>
-                      <div className="wb-breakdown-nums">
-                        <span>{formatUsdPrice(firearm.p)}</span>
-                        <span>•</span>
-                        <span>{firearm.w.toFixed(3)} kg</span>
-                      </div>
-                    </div>
-                    <div className="wb-chip-row" style={{ marginTop: 5 }}>
-                      {firearm.moa > 0 && (
-                        <span className="wb-stat-chip wb-chip-blue">
-                          {firearm.moa.toFixed(2)} MOA
-                        </span>
-                      )}
-                      {firearm.ergo !== 0 && (
-                        <span
-                          className={`wb-stat-chip ${
-                            firearm.ergo > 0 ? "wb-chip-green" : "wb-chip-red"
-                          }`}
-                        >
-                          Ergo {formatSignedPercent(firearm.ergo)}
-                        </span>
-                      )}
-                      <span className="wb-stat-chip wb-chip-neutral">
-                        {firearm.rpm} RPM
-                      </span>
-                      <span className="wb-stat-chip wb-chip-neutral">
-                        {firearm.vel} m/s
-                      </span>
-                      {firearm.db > 0 && (
-                        <span className="wb-stat-chip wb-chip-neutral">
-                          {firearm.db} dB
-                        </span>
-                      )}
-                      {firearm.dur > 0 && (
-                        <span className="wb-stat-chip wb-chip-neutral">
-                          Dur. {firearm.dur.toLocaleString("fr-FR")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+            )}
+          </div>
 
-                  {stats.mountedParts.map((mp) => {
-                    const chips = getPartStatChips(mp.part);
-                    const vendor = formatPartVendorTag(mp.part);
-                    const mpImg = buildWikiImageUrl(wikiPath, mp.part.img);
-                    return (
+          <div className="weapon-list-scroll">
+            {leftTab === "firearms" ? (
+              filteredFirearms.map((fw) => {
+                const thumb = getItemImageUrl(fw.img);
+                const isSelected = fw.cid === firearm.cid && !activeBuildId;
+                return (
+                  <button
+                    key={fw.cid}
+                    className={`weapon-row-btn ${isSelected ? "active" : ""}`}
+                    onClick={() => selectFirearm(fw)}
+                  >
+                    <div className="weapon-row-thumb">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={getItemName(fw)}
+                          loading="lazy"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <Crosshair size={14} style={{ color: "var(--text-muted)" }} />
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div
-                        key={mp.path.join("/")}
-                        className="wb-breakdown-card"
-                        onClick={() => {
-                          if (!mp.welded) {
-                            setSelectedSlotPathKey(mp.path.join("/"));
-                            setPartQuery("");
-                          }
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 12.5,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
                         }}
                       >
-                        <div className="wb-breakdown-top">
-                          <div className="wb-breakdown-head">
-                            {mpImg && (
-                              <div className="wb-breakdown-thumb-box">
-                                <img
-                                  src={mpImg}
-                                  alt={mp.part.name}
-                                  className="wb-breakdown-thumb"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    const box = e.currentTarget.parentElement;
-                                    if (box) box.style.display = "none";
-                                  }}
-                                />
-                              </div>
-                            )}
-                            <div style={{ minWidth: 0 }}>
-                              <span className="wb-breakdown-slot">{mp.slotLabel}</span>
-                              <div className="wb-breakdown-name">
-                                {getItemName(mp.part)}
-                                {mp.welded && (
-                                  <span className="wb-mini-badge wb-badge-muted" style={{ marginLeft: 6 }}>
-                                    Intégré
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="wb-breakdown-nums">
-                            <span className={vendor.isLootOnly ? "wb-text-amber" : "wb-text-green"}>
-                              {vendor.label}
-                            </span>
-                            <span>•</span>
-                            <span>{formatUsdPrice(mp.part.p)}</span>
-                            <span>•</span>
-                            <span>{mp.part.w.toFixed(3)} kg</span>
-                          </div>
-                        </div>
-                        <div className="wb-chip-row" style={{ marginTop: 5 }}>
-                          {chips.length > 0 ? (
-                            chips.map((ch, idx) => (
-                              <span
-                                key={idx}
-                                className={`wb-stat-chip wb-chip-${ch.tone}`}
-                              >
-                                {ch.label}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="wb-stat-chip wb-chip-neutral">
-                              Structure / Support
-                            </span>
-                          )}
-                          {mp.part.s.dur && mp.part.s.dur > 0 && (
-                            <span className="wb-stat-chip wb-chip-neutral">
-                              Dur. {mp.part.s.dur.toLocaleString("fr-FR")}
-                            </span>
-                          )}
-                        </div>
+                        {getItemName(fw)}
                       </div>
-                    );
-                  })}
+                      <div
+                        className="mono"
+                        style={{ fontSize: 10.5, color: "var(--text-muted)" }}
+                      >
+                        {getCaliberLabel(fw.cal)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            ) : builds.length === 0 ? (
+              <div className="empty-state" style={{ padding: "32px 12px" }}>
+                <p>Aucun build sauvegardé. Configure une arme et clique sur Sauvegarder.</p>
+              </div>
+            ) : (
+              builds.map((b) => {
+                const fw = FIREARM_BY_CID.get(b.firearmCid);
+                const isSelected = activeBuildId === b.id;
+                return (
+                  <div
+                    key={b.id}
+                    className={`weapon-row-btn ${isSelected ? "active" : ""}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={() => loadSavedBuild(b)}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 12.5,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {b.name}
+                      </div>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        {fw ? getItemName(fw) : "Arme"}
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-ghost btn-icon btn-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteBuild(b.id);
+                      }}
+                      title="Supprimer ce build"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
 
-                  {/* Optional local build notes */}
-                  <div className="wb-notes-box">
-                    <label className="wb-notes-label">
-                      <FileText size={13} /> Notes personnelles sur ce build (sauvegardées en local)
-                    </label>
-                    <textarea
-                      className="input wb-notes-textarea"
-                      rows={2}
-                      placeholder="Ex. Idéal pour Fort Narith de nuit, utiliser M855A1…"
-                      value={buildNotes}
-                      onChange={(e) => {
-                        setBuildNotes(e.target.value);
-                        setHasUnsavedChanges(true);
+        {/* CENTER: Hero + Ammo + Modular Slot Tree */}
+        <div className="armory-col-center">
+          <div className="weapon-hero">
+            <div className="weapon-hero-top">
+              <div
+                className="weapon-hero-visual"
+                onClick={() => {
+                  if (heroImg) {
+                    onOpenLightbox({ src: heroImg, alt: getItemName(firearm) });
+                  }
+                }}
+              >
+                {heroImg ? (
+                  <img src={heroImg} alt={getItemName(firearm)} />
+                ) : (
+                  <Crosshair size={32} style={{ color: "var(--text-muted)" }} />
+                )}
+              </div>
+
+              <div className="weapon-hero-info">
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span className="tag tag-accent">{getCaliberLabel(firearm.cal)}</span>
+                  <span className="tag">{getFireModeLabel(firearm)}</span>
+                  <span className="tag">{firearm.mfr}</span>
+                  {stats &&
+                    (stats.isOperational ? (
+                      <span className="tag tag-emerald">
+                        <CheckCircle2 size={11} /> Opérationnelle
+                      </span>
+                    ) : (
+                      <span className="tag tag-crimson">
+                        <AlertTriangle size={11} />{" "}
+                        {stats.missingCriticalSlots.length} pièce(s) critique(s)
+                      </span>
+                    ))}
+                </div>
+
+                <input
+                  type="text"
+                  className="weapon-name-input"
+                  value={buildName}
+                  onChange={(e) => setBuildName(e.target.value)}
+                  aria-label="Nom du build"
+                  placeholder="Nom de la configuration..."
+                />
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    className="btn btn-xs"
+                    onClick={() => {
+                      const starter = buildStarterConfiguration(firearm.cid);
+                      setRootChildren(starter.rootChildren);
+                      setAmmoCid(starter.ammoCid);
+                      onToast("Configuration d'usine appliquée");
+                    }}
+                  >
+                    <Sparkles size={12} />
+                    Config. d'usine
+                  </button>
+                  <button
+                    className="btn btn-xs"
+                    onClick={() => {
+                      setRootChildren({});
+                      onToast("Accessoires retirés");
+                    }}
+                  >
+                    <RotateCcw size={12} />
+                    Vider
+                  </button>
+                  <button
+                    className="btn btn-xs"
+                    onClick={() => onOpenWiki(firearm.wiki || firearm.name)}
+                  >
+                    <BookOpen size={12} />
+                    Fiche Wiki
+                  </button>
+                  {stats && (
+                    <button
+                      className="btn btn-xs"
+                      onClick={() =>
+                        onAddTodo([
+                          {
+                            title: getItemName(firearm),
+                            qty: 1,
+                            sourceLabel: buildName,
+                            category: "Armurerie",
+                          },
+                          ...stats.mountedParts
+                            .filter((mp) => !mp.welded)
+                            .map((mp) => ({
+                              title: getItemName(mp.part),
+                              qty: 1,
+                              sourceLabel: buildName,
+                              category: "Armurerie",
+                            })),
+                        ])
+                      }
+                    >
+                      <ListPlus size={12} />
+                      Pièces → To-Do
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Ammo Selection Strip */}
+          {compatAmmo.length > 0 && (
+            <div className="ammo-strip">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                {selectedAmmo?.img && (
+                  <div
+                    className="slot-thumb"
+                    style={{ width: 42, height: 36 }}
+                    onClick={() => {
+                      const u = getItemImageUrl(selectedAmmo.img);
+                      if (u) onOpenLightbox({ src: u, alt: getItemName(selectedAmmo) });
+                    }}
+                  >
+                    <img
+                      src={getItemImageUrl(selectedAmmo.img) || ""}
+                      alt={getItemName(selectedAmmo)}
+                    />
+                  </div>
+                )}
+                <div>
+                  <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>
+                    MUNITION ({getCaliberLabel(firearm.cal)})
+                  </div>
+                  <select
+                    className="field-select"
+                    style={{ marginTop: 3, height: 30, minWidth: 220 }}
+                    value={ammoCid ?? ""}
+                    onChange={(e) =>
+                      setAmmoCid(e.target.value ? Number(e.target.value) : null)
+                    }
+                  >
+                    <option value="">Aucune munition sélectionnée</option>
+                    {compatAmmo.map((a) => (
+                      <option key={a.cid} value={a.cid}>
+                        {getItemName(a)} — {formatArmorClass(a.armor)} ({a.vel} m/s)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {selectedAmmo && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <span className="tag tag-cyan mono">
+                    Arrêté : {formatArmorClass(selectedAmmo.armor)}
+                  </span>
+                  <span className="tag mono">{selectedAmmo.vel} m/s</span>
+                  <span className="tag">
+                    Pouvoir : {formatStoppingPower(selectedAmmo.spow)}
+                  </span>
+                  {stats && stats.ammoMagCost > 0 && (
+                    <span className="tag tag-accent mono">
+                      Chargeur : {formatUsdPrice(stats.ammoMagCost)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Modular Attachment Slot Tree */}
+          <div className="slot-tree">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 4,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  color: "var(--text-muted)",
+                }}
+              >
+                Arbre de montage ({stats?.mountedParts.length || 0} pièces montées)
+              </span>
+            </div>
+
+            {renderSlotNodes(getItemName(firearm), firearm.slots, rootChildren, [], 0)}
+          </div>
+        </div>
+
+        {/* RIGHT: Live Telemetry & Economics */}
+        <aside className="armory-col-right">
+          {stats && (
+            <>
+              <div className="telemetry-block">
+                <h3 className="telemetry-block-title">
+                  <span>Balistique & Contrôle</span>
+                  <Gauge size={13} />
+                </h3>
+
+                <div className="stat-grid-2">
+                  <div className="stat-tile">
+                    <span className="stat-tile-label">Précision (MOA)</span>
+                    <span className="stat-tile-val" style={{ color: "var(--accent)" }}>
+                      {stats.effectiveMoaWithAmmo !== null
+                        ? `${stats.effectiveMoaWithAmmo.toFixed(2)}`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile-label">Contrôle recul</span>
+                    <span className="stat-tile-val">
+                      {formatSignedPercent(stats.recoilControl)}
+                    </span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile-label">Ergonomie</span>
+                    <span className="stat-tile-val">
+                      {formatSignedPercent(stats.ergonomics)}
+                    </span>
+                  </div>
+                  <div className="stat-tile">
+                    <span className="stat-tile-label">Effic. bouche</span>
+                    <span className="stat-tile-val">
+                      {formatSignedPercent(stats.muzzleEfficiency)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="stat-bar-row">
+                  <div className="stat-bar-head">
+                    <span>Cadence / Vélocité</span>
+                    <strong>
+                      {stats.effectiveFireRate} RPM • {stats.effectiveMuzzleVelocity} m/s
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="stat-bar-row">
+                  <div className="stat-bar-head">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <Volume2 size={12} /> Signature sonore
+                    </span>
+                    <strong>
+                      ~{stats.effectiveNoiseDb} dB ({formatSignedPercent(stats.loudnessReduction)})
+                    </strong>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill cyan"
+                      style={{
+                        width: `${Math.min(100, Math.round((stats.effectiveNoiseDb / 170) * 100))}%`,
                       }}
                     />
                   </div>
                 </div>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
 
-      {/* ==================== RIGHT STATS & COST PANEL ==================== */}
-      <aside className="wb-stats-panel">
-        <div className="wb-stats-header">
-          <div className="wb-pane-title">
-            <Crosshair size={14} /> Statistiques totales
-          </div>
-          {previewStats && (
-            <span className="tag tag-amber">Aperçu survol</span>
-          )}
-        </div>
-
-        <div className="wb-stats-scroll">
-          {/* Primary 4 KPI cards */}
-          <div className="wb-kpi-grid">
-            <div className="wb-kpi-card">
-              <div className="wb-kpi-label">Précision (MOA)</div>
-              <div className="wb-kpi-value">
-                {stats.effectiveMoa !== null
-                  ? `${stats.effectiveMoa.toFixed(2)}`
-                  : "—"}
-                <span className="wb-kpi-unit"> MOA</span>
-                {renderDelta(
-                  stats.effectiveMoa,
-                  previewStats?.effectiveMoa ?? null,
-                  { decimals: 2, lowerIsBetter: true },
-                )}
+                <div className="stat-bar-row">
+                  <div className="stat-bar-head">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <Scale size={12} /> Poids (vide / chargé)
+                    </span>
+                    <strong>
+                      {formatWeightKg(stats.unloadedWeight)} /{" "}
+                      {formatWeightKg(stats.loadedWeight)}
+                    </strong>
+                  </div>
+                  <div className="stat-bar-head">
+                    <span>Capacité chargeur</span>
+                    <strong>{stats.capacity > 0 ? `${stats.capacity} coups` : "—"}</strong>
+                  </div>
+                </div>
               </div>
-              <div className="wb-kpi-sub">
-                Base : {stats.baseMoa !== null ? `${stats.baseMoa.toFixed(2)}` : "Canon requis"}
-                {stats.totalMoaMod !== 0 && ` (${formatSignedPercent(stats.totalMoaMod)})`}
-              </div>
-              <div className="progress-bar" style={{ marginTop: 6 }}>
-                <div
-                  className="progress-fill"
-                  style={{ width: `${moaBarPct}%`, background: "#38bdf8" }}
-                />
-              </div>
-            </div>
 
-            <div className="wb-kpi-card">
-              <div className="wb-kpi-label">Contrôle du recul</div>
-              <div className="wb-kpi-value">
-                {formatSignedPercent(stats.recoilControl)}
-                {renderDelta(
-                  stats.recoilControl,
-                  previewStats?.recoilControl ?? null,
-                  { unit: "%" },
-                )}
-              </div>
-              <div className="wb-kpi-sub">Plus élevé = recul plus stable</div>
-              <div className="progress-bar" style={{ marginTop: 6 }}>
-                <div
-                  className="progress-fill full"
-                  style={{ width: `${recoilBarPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="wb-kpi-card">
-              <div className="wb-kpi-label">Ergonomie</div>
-              <div className="wb-kpi-value">
-                {formatSignedPercent(stats.ergonomics)}
-                {renderDelta(
-                  stats.ergonomics,
-                  previewStats?.ergonomics ?? null,
-                  { unit: "%" },
-                )}
-              </div>
-              <div className="wb-kpi-sub">Vitesse et stabilité de visée</div>
-              <div className="progress-bar" style={{ marginTop: 6 }}>
-                <div
-                  className="progress-fill"
-                  style={{ width: `${ergoBarPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="wb-kpi-card">
-              <div className="wb-kpi-label">Poids total</div>
-              <div className="wb-kpi-value">
-                {stats.unloadedWeight.toFixed(2)}
-                <span className="wb-kpi-unit"> kg</span>
-                {renderDelta(
-                  stats.unloadedWeight,
-                  previewStats?.unloadedWeight ?? null,
-                  { decimals: 2, unit: " kg", lowerIsBetter: true },
-                )}
-              </div>
-              <div className="wb-kpi-sub">
-                {stats.ammoWeight > 0
-                  ? `Chargée : ${stats.loadedWeight.toFixed(2)} kg (+${(stats.ammoWeight * 1000).toFixed(0)} g)`
-                  : `Carcasse ${stats.baseWeight.toFixed(2)} + Pièces ${stats.partsWeight.toFixed(2)}`}
-              </div>
-            </div>
-          </div>
-
-          {/* Complete Secondary Stats Table */}
-          <div className="wb-stat-section">
-            <div className="wb-stat-section-title">Performances complètes</div>
-
-            <div className="wb-stat-row">
-              <span>Efficacité bouche</span>
-              <span className="wb-stat-val">
-                {formatSignedPercent(stats.muzzleEfficiency)}
-                {renderDelta(
-                  stats.muzzleEfficiency,
-                  previewStats?.muzzleEfficiency ?? null,
-                  { unit: "%" },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Temps de rechargement</span>
-              <span className="wb-stat-val">
-                <span
-                  className={
-                    stats.reloadSpeed < 0
-                      ? "wb-text-green"
-                      : stats.reloadSpeed > 0
-                        ? "wb-text-red"
-                        : ""
-                  }
-                >
-                  {formatSignedPercent(stats.reloadSpeed)}
-                </span>
-                {renderDelta(
-                  stats.reloadSpeed,
-                  previewStats?.reloadSpeed ?? null,
-                  { unit: "%", lowerIsBetter: true },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Endurance des bras</span>
-              <span className="wb-stat-val">
-                {formatSignedPercent(stats.armStamina)}
-                {renderDelta(
-                  stats.armStamina,
-                  previewStats?.armStamina ?? null,
-                  { unit: "%", lowerIsBetter: true },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Réduction sonore</span>
-              <span className="wb-stat-val">
-                {stats.loudnessReduction !== 0 ? (
-                  <span className="wb-text-green">
-                    {formatSignedPercent(stats.loudnessReduction)} (~{stats.effectiveNoiseDb} dB)
-                  </span>
-                ) : (
-                  <span>
-                    0% ({stats.baseNoiseDb > 0 ? `${stats.baseNoiseDb} dB` : "—"})
-                  </span>
-                )}
-                {renderDelta(
-                  stats.loudnessReduction,
-                  previewStats?.loudnessReduction ?? null,
-                  { unit: "%", lowerIsBetter: true },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Cadence de tir</span>
-              <span className="wb-stat-val">
-                {stats.effectiveFireRate} RPM
-                {stats.fireRateMod !== 0 && (
-                  <span className="wb-text-green">
-                    {" "}
-                    ({formatSignedPercent(stats.fireRateMod)})
-                  </span>
-                )}
-                {renderDelta(
-                  stats.effectiveFireRate,
-                  previewStats?.effectiveFireRate ?? null,
-                  { decimals: 0, unit: " RPM" },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Vitesse à la bouche</span>
-              <span className="wb-stat-val">
-                {stats.effectiveMuzzleVelocity} m/s
-                {stats.speedMod !== 0 && (
-                  <span
-                    className={
-                      stats.speedMod > 0 ? "wb-text-green" : "wb-text-red"
-                    }
-                  >
-                    {" "}
-                    ({formatSignedPercent(stats.speedMod)})
-                  </span>
-                )}
-                {renderDelta(
-                  stats.effectiveMuzzleVelocity,
-                  previewStats?.effectiveMuzzleVelocity ?? null,
-                  { decimals: 0, unit: " m/s" },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Capacité du chargeur</span>
-              <span className="wb-stat-val">
-                {stats.capacity > 0 ? `${stats.capacity} coups` : "Aucun chargeur"}
-                {renderDelta(
-                  stats.capacity,
-                  previewStats?.capacity ?? null,
-                  { decimals: 0 },
-                )}
-              </span>
-            </div>
-
-            <div className="wb-stat-row">
-              <span>Durabilité (arme / min. pièce)</span>
-              <span className="wb-stat-val">
-                {stats.weaponDurability > 0
-                  ? stats.weaponDurability.toLocaleString("fr-FR")
-                  : "—"}
-                {stats.minPartDurability !== null
-                  ? ` / ${stats.minPartDurability.toLocaleString("fr-FR")}`
-                  : ""}
-              </span>
-            </div>
-
-            {stats.optics.length > 0 && (
-              <div className="wb-stat-row" style={{ alignItems: "flex-start" }}>
-                <span>Optique(s)</span>
-                <div style={{ textAlign: "right" }}>
-                  {stats.optics.map((op, i) => (
-                    <div key={i} className="wb-stat-val" style={{ fontSize: 11 }}>
-                      {op.zoomLabel}
-                      {op.lens ? ` • Ø${op.lens}mm` : ""}
-                      {op.nvg ? " • NVG ✓" : ""}
+              {stats.optics.length > 0 && (
+                <div className="telemetry-block">
+                  <h3 className="telemetry-block-title">Optiques montées</h3>
+                  {stats.optics.map((o, idx) => (
+                    <div
+                      key={`${o.name}-${idx}`}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        fontSize: 12,
+                      }}
+                    >
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {o.name}
+                      </span>
+                      <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                        <span className="tag tag-cyan mono">{o.zoomLabel}</span>
+                        {o.nvg && <span className="tag tag-emerald">NVG</span>}
+                      </div>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* Selected Ammo Ballistics */}
-          {stats.ammo && (
-            <div className="wb-stat-section">
-              <div className="wb-stat-section-title" style={{ justifyContent: "space-between" }}>
-                <span>Balistique — {stats.ammo.sn}</span>
-                {buildWikiImageUrl(wikiPath, stats.ammo.img) && (
-                  <img
-                    src={buildWikiImageUrl(wikiPath, stats.ammo.img)!}
-                    alt={stats.ammo.sn}
-                    className="wb-ammo-thumb"
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display = "none";
+              <div className="telemetry-block">
+                <h3 className="telemetry-block-title">
+                  <span>Coût & Marchands</span>
+                  <span className="mono" style={{ color: "var(--emerald)", fontSize: 13 }}>
+                    {formatUsdPrice(stats.totalPrice)}
+                  </span>
+                </h3>
+
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)" }}>
+                  <span>Valeur de revente</span>
+                  <span className="mono">{formatUsdPrice(stats.totalSellValue)}</span>
+                </div>
+
+                {stats.vendorRequirements.map((v) => (
+                  <div
+                    key={v.vendor}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "6px 8px",
+                      borderRadius: "var(--radius-xs)",
+                      background: "var(--bg-inset)",
+                      fontSize: 12,
                     }}
-                  />
-                )}
-              </div>
-              <div className="wb-stat-row">
-                <span>Type / Pouvoir d'arrêt</span>
-                <span className="wb-stat-val">
-                  {stats.ammo.ptype} • {formatStoppingPower(stats.ammo.spow)}
-                </span>
-              </div>
-              <div className="wb-stat-row">
-                <span>Arrêté par blindage</span>
-                <span className="wb-stat-val wb-text-amber">
-                  {formatArmorClass(stats.ammo.armor)}
-                </span>
-              </div>
-              <div className="wb-stat-row">
-                <span>Énergie cinétique</span>
-                <span className="wb-stat-val">
-                  {Math.round(stats.ammo.ke).toLocaleString("fr-FR")} J
-                </span>
-              </div>
-              {stats.ammoAccMod !== 0 && stats.effectiveMoaWithAmmo !== null && (
-                <div className="wb-stat-row">
-                  <span>MOA avec munition</span>
-                  <span className="wb-stat-val wb-text-blue">
-                    {stats.effectiveMoaWithAmmo.toFixed(2)} MOA (
-                    {formatSignedPercent(stats.ammoAccMod)})
-                  </span>
-                </div>
-              )}
-              {stats.ammoMagCost > 0 && (
-                <div className="wb-stat-row">
-                  <span>Coût 1 chargeur plein</span>
-                  <span className="wb-stat-val">
-                    {formatUsdPrice(stats.ammoMagCost)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Total Cost & Vendor Requirements */}
-          <div className="wb-stat-section">
-            <div className="wb-stat-section-title">
-              <Package size={13} /> Coût total & Marchands
-            </div>
-            <div className="wb-cost-total-row">
-              <div>
-                <div className="wb-cost-big">
-                  {formatUsdPrice(stats.totalPrice)}
-                  {renderDelta(
-                    stats.totalPrice,
-                    previewStats?.totalPrice ?? null,
-                    { decimals: 0, prefix: "$", lowerIsBetter: true },
-                  )}
-                </div>
-                <div className="wb-kpi-sub">
-                  Revente estimée : {formatUsdPrice(stats.totalSellValue)}
-                </div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div className="wb-stat-val wb-text-green">
-                  {formatUsdPrice(stats.vendorBuyablePrice)}
-                </div>
-                <div className="wb-kpi-sub">chez les marchands</div>
-              </div>
-            </div>
-
-            {stats.vendorRequirements.length > 0 && (
-              <div className="wb-vendor-list">
-                {stats.vendorRequirements.map((vr) => (
-                  <div key={vr.vendor} className="wb-vendor-row">
-                    <div>
-                      <strong>{vr.vendor}</strong>{" "}
-                      <span className="tag tag-blue">Rang {vr.maxRank}</span>
-                      <span className="wb-vendor-count">
-                        {" "}
-                        ({vr.itemCount} pièce{vr.itemCount > 1 ? "s" : ""})
+                  >
+                    <span>
+                      <strong>{v.vendor}</strong>{" "}
+                      <span className="tag" style={{ fontSize: 10 }}>
+                        Rang {v.maxRank}
                       </span>
-                    </div>
-                    <span className="wb-stat-val">
-                      {formatUsdPrice(vr.totalCost)}
+                    </span>
+                    <span className="mono" style={{ color: "var(--text-secondary)" }}>
+                      {formatUsdPrice(v.totalCost)} ({v.itemCount})
                     </span>
                   </div>
                 ))}
+
+                {stats.lootOnlyItems.length > 0 && (
+                  <div style={{ fontSize: 11.5, color: "var(--ochre)" }}>
+                    {stats.lootOnlyItems.length} pièce(s) butin uniquement :{" "}
+                    {stats.lootOnlyItems.map((i) => i.name).join(", ")}
+                  </div>
+                )}
               </div>
-            )}
+            </>
+          )}
+        </aside>
+      </div>
 
-            {stats.lootOnlyItems.length > 0 && (
-              <div className="wb-loot-box">
-                <div className="wb-loot-title">
-                  Butin uniquement ({stats.lootOnlyItems.length}) :
-                </div>
-                <div className="wb-loot-items">
-                  {stats.lootOnlyItems.map((it, idx) => (
-                    <span key={idx} className="wb-mini-badge wb-badge-loot">
-                      {it.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="wb-data-footnote">
-            Base GZW v{WEAPON_DATASET.version} • {FIREARMS.length} armes •{" "}
-            {WEAPON_DATASET.parts.length} accessoires • 100% hors-ligne
-          </div>
-        </div>
-      </aside>
-
-      {/* ==================== SHARE / IMPORT MODAL ==================== */}
-      {shareModalOpen && (
+      {/* Part Picker Modal */}
+      {picker && (
         <div
           className="modal-backdrop"
-          onClick={() => setShareModalOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPicker(null);
+          }}
         >
-          <div
-            className="modal-card"
-            style={{ maxWidth: 640 }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="modal-dialog wide" role="dialog" aria-modal="true">
             <div className="modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Share2 size={18} color="#f59e0b" />
-                <h2 style={{ margin: 0, fontSize: 16 }}>
-                  Partager / Importer un build (sans serveur)
-                </h2>
+              <div>
+                <h2 className="modal-title">{getSlotLabel(picker.slot.s)}</h2>
+                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  Sur {picker.parentName} • {pickerCandidates.length} accessoire(s) compatible(s)
+                </div>
               </div>
               <button
-                className="btn btn-sm"
-                onClick={() => setShareModalOpen(false)}
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setPicker(null)}
               >
-                <X size={14} /> Fermer
+                <X size={16} />
               </button>
             </div>
 
             <div className="modal-body">
-              {/* Export Section */}
-              <div className="card" style={{ marginBottom: 14 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: 8,
-                  }}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div className="search-box" style={{ flex: 1, minWidth: 200 }}>
+                  <Search size={14} className="search-box-icon" />
+                  <input
+                    type="text"
+                    className="field-input"
+                    placeholder="Filtrer les accessoires..."
+                    value={pickerQuery}
+                    onChange={(e) => setPickerQuery(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <select
+                  className="field-select"
+                  value={pickerSort}
+                  onChange={(e) => setPickerSort(e.target.value as PickerSort)}
                 >
-                  <strong style={{ fontSize: 13 }}>
-                    Exporter le build actuel : {buildName || getItemName(firearm)}
-                  </strong>
-                  <span className="tag tag-green">
-                    {liveShareCode.length} car. • Hors-ligne
-                  </span>
-                </div>
-                <div className="wb-code-box">{liveShareCode}</div>
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    marginTop: 10,
-                    flexWrap: "wrap",
-                  }}
+                  <option value="price_asc">Prix ↑</option>
+                  <option value="recoil_desc">Recul ↓</option>
+                  <option value="ergo_desc">Ergonomie ↓</option>
+                  <option value="moa_asc">Précision MOA ↑</option>
+                  <option value="name_asc">Nom A–Z</option>
+                </select>
+                <button
+                  className={`chip ${pickerVendorOnly ? "active" : ""}`}
+                  onClick={() => setPickerVendorOnly((v) => !v)}
                 >
-                  <button
-                    className="btn btn-accent"
-                    onClick={() =>
-                      handleCopyShareCode(liveShareCode, "Code de partage")
-                    }
-                  >
-                    <Copy size={14} /> Copier le code (LCW1-…)
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      handleCopyShareCode(
-                        formatBuildTextSummary(
-                          buildName || getItemName(firearm),
-                          stats,
-                          liveShareCode,
-                        ),
-                        "Résumé Discord complet",
-                      )
-                    }
-                  >
-                    <FileText size={14} /> Copier résumé Discord (stats + pièces + code)
-                  </button>
-                </div>
-                <div className="wb-kpi-sub" style={{ marginTop: 8 }}>
-                  Le code contient l'arme, le nom du build, la munition et tout l'arbre
-                  d'accessoires avec vérification d'intégrité — aucun serveur requis.
-                </div>
+                  Marchands uniquement
+                </button>
               </div>
 
-              {/* Import Section */}
-              <div className="card" style={{ marginBottom: 0 }}>
-                <strong style={{ fontSize: 13, display: "block", marginBottom: 8 }}>
-                  Importer un code reçu d'un ami
-                </strong>
-                <textarea
-                  className="input wb-import-textarea"
-                  rows={3}
-                  placeholder="Colle ici un code commençant par LCW1-…"
-                  value={importInput}
-                  onChange={(e) => setImportInput(e.target.value)}
-                />
+              <div className="picker-grid">
+                {pickerCandidates.map((p) => {
+                  const isEq = picker.currentPartCid === p.cid;
+                  const imgUrl = getItemImageUrl(p.img);
+                  const bestV = p.v.length
+                    ? [...p.v].sort((a, b) => a.r - b.r || a.p - b.p)[0]
+                    : null;
+                  const sTags = renderPartStatTags(p);
 
-                {importPreview && !importPreview.ok && (
-                  <div className="wb-import-error">
-                    <AlertTriangle size={14} /> {importPreview.error}
-                  </div>
-                )}
+                  return (
+                    <button
+                      key={p.cid}
+                      className={`part-pick-card ${isEq ? "equipped" : ""}`}
+                      onClick={() => handleEquipPart(picker.path, p.cid)}
+                    >
+                      <div className="part-pick-top">
+                        <div className="part-pick-img">
+                          {imgUrl ? (
+                            <img
+                              src={imgUrl}
+                              alt={getItemName(p)}
+                              loading="lazy"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display =
+                                  "none";
+                              }}
+                            />
+                          ) : (
+                            <Plus size={16} style={{ color: "var(--text-muted)" }} />
+                          )}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontWeight: 600,
+                              fontSize: 12.5,
+                              color: "var(--text-primary)",
+                              lineHeight: 1.25,
+                            }}
+                          >
+                            {getItemName(p)}
+                          </div>
+                          <div
+                            className="mono"
+                            style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}
+                          >
+                            {bestV
+                              ? `${bestV.v} R.${bestV.r} • ${formatUsdPrice(bestV.p)}`
+                              : `Butin (~${formatUsdPrice(p.p)})`}
+                          </div>
+                        </div>
+                        {isEq && <Check size={15} style={{ color: "var(--emerald)" }} />}
+                      </div>
 
-                {importPreview && importPreview.ok && (
-                  <div className="wb-import-preview">
-                    <div className="wb-import-preview-title">
-                      <CheckCircle2 size={15} color="#22c55e" />
-                      <strong>{importPreview.decoded.name}</strong>
-                      <span className="tag tag-amber">
-                        {getItemName(importPreview.stats.firearm)}
-                      </span>
-                      <span className="tag tag-blue">
-                        {importPreview.stats.mountedParts.length} accessoires
-                      </span>
-                    </div>
-                    <div className="wb-chip-row" style={{ marginTop: 8 }}>
-                      <span className="wb-stat-chip wb-chip-blue">
-                        {importPreview.stats.effectiveMoa !== null
-                          ? `${importPreview.stats.effectiveMoa.toFixed(2)} MOA`
-                          : "MOA —"}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-green">
-                        Recul {formatSignedPercent(importPreview.stats.recoilControl)}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-amber">
-                        Ergo {formatSignedPercent(importPreview.stats.ergonomics)}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-neutral">
-                        {formatWeightKg(importPreview.stats.unloadedWeight)}
-                      </span>
-                      <span className="wb-stat-chip wb-chip-neutral">
-                        {formatUsdPrice(importPreview.stats.totalPrice)}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                      <button
-                        className="btn btn-accent"
-                        onClick={() => handleImportCode(true)}
-                      >
-                        <Save size={14} /> Importer & Sauvegarder
-                      </button>
-                      <button
-                        className="btn"
-                        onClick={() => handleImportCode(false)}
-                      >
-                        <Download size={14} /> Charger sans sauvegarder
-                      </button>
-                    </div>
-                  </div>
-                )}
+                      {sTags.length > 0 && (
+                        <div className="slot-stats-inline">
+                          {sTags.map((t) => (
+                            <span
+                              key={t.label}
+                              className={`tag ${
+                                t.tone === "emerald"
+                                  ? "tag-emerald"
+                                  : t.tone === "crimson"
+                                    ? "tag-crimson"
+                                    : t.tone === "cyan"
+                                      ? "tag-cyan"
+                                      : ""
+                              } mono`}
+                              style={{ fontSize: 10 }}
+                            >
+                              {t.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
         </div>
       )}
-    </div>
+
+      {/* Share Build Modal */}
+      {shareOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShareOpen(false);
+          }}
+        >
+          <div className="modal-dialog" role="dialog" aria-modal="true">
+            <div className="modal-header">
+              <h2 className="modal-title">Partager le build — {buildName}</h2>
+              <button
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setShareOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="settings-card">
+                <div style={{ fontSize: 12, fontWeight: 600 }}>
+                  Code hors-ligne Lamang Companion
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    className="field-input mono"
+                    style={{ flex: 1, fontSize: 12 }}
+                    readOnly
+                    value={shareCode}
+                  />
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      gzw.copyText(shareCode);
+                      onToast("Code LCW1 copié", "success");
+                    }}
+                  >
+                    <Copy size={13} />
+                    Copier
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>
+                    Résumé Markdown (Discord)
+                  </span>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      gzw.copyText(discordSummary);
+                      onToast("Résumé Discord copié", "success");
+                    }}
+                  >
+                    <Copy size={13} />
+                    Copier le résumé
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  className="field-input mono"
+                  style={{ height: 180, padding: 10, fontSize: 11.5, resize: "vertical" }}
+                  value={discordSummary}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Build Modal */}
+      {importOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setImportOpen(false);
+          }}
+        >
+          <div className="modal-dialog" role="dialog" aria-modal="true">
+            <div className="modal-header">
+              <h2 className="modal-title">Importer un code de build</h2>
+              <button
+                className="btn btn-ghost btn-icon btn-sm"
+                onClick={() => setImportOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <input
+                type="text"
+                className="field-input mono"
+                placeholder="Colle un code commençant par LCW1-..."
+                value={importCode}
+                onChange={(e) => {
+                  setImportCode(e.target.value);
+                  setImportError("");
+                }}
+                autoFocus
+              />
+              {importError && (
+                <div style={{ color: "var(--crimson)", fontSize: 12.5 }}>
+                  {importError}
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-sm" onClick={() => setImportOpen(false)}>
+                Annuler
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={handleImportSubmit}>
+                Importer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
-});
+}

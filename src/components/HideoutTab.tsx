@@ -1,1018 +1,614 @@
-import { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Zap,
-  CheckCircle2,
   AlertTriangle,
-  Plus,
-  Minus,
-  Layers,
-  PlusCircle,
-  ArrowUpCircle,
   BookOpen,
-  BarChart3,
-  ChevronRight,
-  ChevronDown,
+  Check,
+  CheckCircle2,
+  ListPlus,
+  Minus,
+  Plus,
   Search,
+  Sparkles,
   X,
+  Zap,
 } from "lucide-react";
-import type { CharacterProfile, WikiEntryMeta } from "../types";
+import type { CharacterProfile, TodoItem, WikiEntryMeta } from "../types";
+import type { ToastNotice } from "../App";
 import {
+  CAPABILITY_META,
   HIDEOUT_STATIONS,
-  computeHideoutCapabilities,
+  buildMergedTodosFromStations,
   checkLevelCapabilities,
-  getStationProgressPercent,
-  formatProvidesSummary,
+  computeHideoutCapabilities,
   createEmptyCharacterHideout,
+  formatProvidesSummary,
+  getStationProgressPercent,
+  type HideoutCapabilityKey,
   type HideoutState,
   type HideoutStationDef,
-  type HideoutRequirement,
-  type HideoutStationProgress,
 } from "../data/hideoutData";
+import { normalizeSearch } from "../utils/search";
 
 interface HideoutTabProps {
-  hideout: HideoutState;
-  activeChar: CharacterProfile;
-  selectedStationId: string;
-  onSelectStation: (id: string) => void;
+  activeCharacter: CharacterProfile;
+  hideoutState: HideoutState;
   onSaveHideout: (next: HideoutState) => void;
-  onPushStationToTodo: (station: HideoutStationDef) => void;
-  onPushAllToTodo: () => void;
-  onPushTotalsToTodo: (label: string, items: { item: string; enName?: string; qty: number }[]) => void;
+  todos: TodoItem[];
+  onSaveTodos: (items: TodoItem[]) => void;
   wikiByName: Map<string, WikiEntryMeta>;
-  onOpenWikiEntry: (entry: WikiEntryMeta) => void;
-  notify: (msg: string) => void;
+  onOpenWiki: (query: string) => void;
+  focusStationId: string | null;
+  onClearFocus: () => void;
+  onToast: (msg: string, tone?: ToastNotice["tone"]) => void;
 }
 
+const ROOM_FILTERS = [
+  { id: "ALL", label: "Toutes les salles" },
+  { id: "Laboratoire", label: "Laboratoire" },
+  { id: "Atelier électronique", label: "Atelier électronique" },
+  { id: "Local technique", label: "Local technique" },
+] as const;
+
+const CAPABILITY_DISPLAY_ORDER: HideoutCapabilityKey[] = [
+  "heat_control",
+  "extraction_reaction",
+  "filtration_processing",
+  "analysis_precision",
+  "lab_storage",
+  "safety",
+  "compute_capacity",
+  "electronics_capability",
+  "mechanical_engineering",
+  "sensor_rf",
+  "workshop_storage",
+];
+
 export function HideoutTab({
-  hideout,
-  activeChar,
-  selectedStationId,
-  onSelectStation,
+  activeCharacter,
+  hideoutState,
   onSaveHideout,
-  onPushStationToTodo,
-  onPushAllToTodo,
-  onPushTotalsToTodo,
+  todos,
+  onSaveTodos,
   wikiByName,
-  onOpenWikiEntry,
-  notify,
+  onOpenWiki,
+  focusStationId,
+  onClearFocus,
+  onToast,
 }: HideoutTabProps) {
-  const modeState = hideout[activeChar.id] ?? createEmptyCharacterHideout();
-  const { caps, powerProduced, powerUsed } = useMemo(
-    () => computeHideoutCapabilities(modeState),
-    [modeState],
+  const [roomFilter, setRoomFilter] = useState<string>("ALL");
+  const [query, setQuery] = useState("");
+  const [highlightedCap, setHighlightedCap] = useState<HideoutCapabilityKey | null>(null);
+  const [flashStation, setFlashStation] = useState<string | null>(null);
+  const stationRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const charHideout = useMemo(
+    () => hideoutState[activeCharacter.id] || createEmptyCharacterHideout(),
+    [hideoutState, activeCharacter.id],
   );
 
-  const [totalFilter, setTotalFilter] = useState<"REMAINING" | "ALL">("REMAINING");
-  const [totalSearch, setTotalSearch] = useState("");
-  const [expandedTotals, setExpandedTotals] = useState<Record<string, boolean>>({});
+  const { caps, powerProduced, powerUsed } = useMemo(
+    () => computeHideoutCapabilities(charHideout),
+    [charHideout],
+  );
 
-  const toggleExpandTotal = (key: string) => {
-    setExpandedTotals((prev) => ({ ...prev, [key]: !prev[key] }));
+  const totalBuiltLevels = useMemo(
+    () =>
+      HIDEOUT_STATIONS.reduce((sum, st) => sum + (charHideout[st.id]?.level || 0), 0),
+    [charHideout],
+  );
+  const totalMaxLevels = useMemo(
+    () => HIDEOUT_STATIONS.reduce((sum, st) => sum + st.levels.length, 0),
+    [],
+  );
+
+  // Jump to station when focused from Spotlight or prerequisite click
+  const jumpToStation = (stationId: string) => {
+    setRoomFilter("ALL");
+    setQuery("");
+    setFlashStation(stationId);
+    window.setTimeout(() => {
+      stationRefs.current[stationId]?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 60);
+    window.setTimeout(() => setFlashStation(null), 1800);
   };
 
-  const rooms = useMemo(() => {
-    const order: string[] = [];
-    const map = new Map<string, HideoutStationDef[]>();
-    for (const st of HIDEOUT_STATIONS) {
-      if (!map.has(st.room)) {
-        order.push(st.room);
-        map.set(st.room, []);
-      }
-      map.get(st.room)!.push(st);
-    }
-    return order.map((room) => ({ room, stations: map.get(room)! }));
-  }, []);
+  useEffect(() => {
+    if (!focusStationId) return;
+    jumpToStation(focusStationId);
+    onClearFocus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusStationId]);
 
-  const totalViews = useMemo(
-    () => [
-      { id: "__total_all__", label: "Total général", roomFilter: null as string | null },
-      ...rooms.map((r) => ({
-        id: `__total_${r.room}`,
-        label: `Total — ${r.room.split(" (")[0]}`,
-        roomFilter: r.room,
-      })),
-    ],
-    [rooms],
-  );
-
-  const activeTotalView = totalViews.find((v) => v.id === selectedStationId) ?? null;
-
-  const computedTotals = useMemo(() => {
-    if (!activeTotalView) return null;
-    const targetStations = activeTotalView.roomFilter
-      ? HIDEOUT_STATIONS.filter((s) => s.room === activeTotalView.roomFilter)
-      : HIDEOUT_STATIONS;
-
-    type UsageEntry = {
-      stationId: string;
-      stationName: string;
-      roomName: string;
+  const updateStation = (
+    stationId: string,
+    updater: (prev: { level: number; collected: Record<string, number> }) => {
       level: number;
-      needed: number;
-      have: number;
-      missing: number;
-      isNext: boolean;
-    };
-
-    const itemMap = new Map<
-      string,
-      {
-        item: string;
-        enName?: string;
-        totalQty: number;
-        remainingQty: number;
-        usages: UsageEntry[];
-      }
-    >();
-    let totalDollars = 0;
-    let remainingDollars = 0;
-    const dollarUsages: UsageEntry[] = [];
-
-    for (const st of targetStations) {
-      const stProg = modeState[st.id] ?? { level: 0, collected: {} };
-      const shortStation = st.name.split(" (")[0];
-      const shortRoom = st.room.split(" (")[0];
-      for (const lvl of st.levels) {
-        const isBuilt = lvl.level <= stProg.level;
-        const isNext = lvl.level === stProg.level + 1;
-        for (const req of lvl.requirements) {
-          if (req.isDollars) {
-            const amount = parseInt(req.item.replace(/\D/g, ""), 10) || 0;
-            totalDollars += amount;
-            if (!isBuilt) {
-              const paid = isNext && (stProg.collected[req.item] || 0) >= 1;
-              if (!paid) {
-                remainingDollars += amount;
-                dollarUsages.push({
-                  stationId: st.id,
-                  stationName: shortStation,
-                  roomName: shortRoom,
-                  level: lvl.level,
-                  needed: amount,
-                  have: 0,
-                  missing: amount,
-                  isNext,
-                });
-              }
-            }
-          } else {
-            const existing = itemMap.get(req.item) ?? {
-              item: req.item,
-              enName: req.enName,
-              totalQty: 0,
-              remainingQty: 0,
-              usages: [],
-            };
-            existing.totalQty += req.qty;
-            if (!isBuilt) {
-              const have = isNext
-                ? Math.min(req.qty, Math.max(0, stProg.collected[req.item] || 0))
-                : 0;
-              const missing = Math.max(0, req.qty - have);
-              existing.remainingQty += missing;
-              if (missing > 0) {
-                existing.usages.push({
-                  stationId: st.id,
-                  stationName: shortStation,
-                  roomName: shortRoom,
-                  level: lvl.level,
-                  needed: req.qty,
-                  have,
-                  missing,
-                  isNext,
-                });
-              }
-            }
-            itemMap.set(req.item, existing);
-          }
-        }
-      }
-    }
-
-    const items = Array.from(itemMap.values()).sort((a, b) =>
-      a.item.localeCompare(b.item, "fr", { sensitivity: "base" }),
-    );
-    return { items, totalDollars, remainingDollars, dollarUsages };
-  }, [activeTotalView, modeState]);
-
-  const station =
-    HIDEOUT_STATIONS.find((s) => s.id === selectedStationId) ??
-    HIDEOUT_STATIONS[0];
-  const prog = modeState[station.id] ?? { level: 0, collected: {} };
-  const maxLvl = station.levels.length;
-  const { percent, nextLevelDef } = getStationProgressPercent(station, prog);
-  const capChecks = checkLevelCapabilities(nextLevelDef, caps);
-  const missingCaps = capChecks.filter((c) => !c.met);
-  const allMaterialsReady = Boolean(
-    nextLevelDef &&
-      nextLevelDef.requirements.every(
-        (r) => (prog.collected[r.item] || 0) >= r.qty,
-      ),
-  );
-  const canUpgradeNow = allMaterialsReady && missingCaps.length === 0;
-
-  const commitStation = (
-    nextProg: HideoutStationProgress,
-    skipAuto = false,
+      collected: Record<string, number>;
+    },
   ) => {
-    let finalProg = nextProg;
-    let leveledUpTo: number | null = null;
-    let blockedSummary = "";
-
-    if (!skipAuto) {
-      const checkNext = station.levels.find(
-        (l) => l.level === finalProg.level + 1,
-      );
-      if (checkNext) {
-        const matsOk = checkNext.requirements.every(
-          (r) => (finalProg.collected[r.item] || 0) >= r.qty,
-        );
-        if (matsOk) {
-          const { caps: nextCaps } = computeHideoutCapabilities({
-            ...modeState,
-            [station.id]: finalProg,
-          });
-          const unmet = checkLevelCapabilities(checkNext, nextCaps).filter(
-            (c) => !c.met,
-          );
-          if (unmet.length === 0) {
-            leveledUpTo = checkNext.level;
-            finalProg = { level: checkNext.level, collected: {} };
-          } else {
-            blockedSummary = unmet
-              .map((c) => `${c.shortLabel} ${c.current}/${c.required}${c.unit ? " " + c.unit : ""}`)
-              .join(" • ");
-          }
-        }
-      }
-    }
-
+    const prevProg = charHideout[stationId] || { level: 0, collected: {} };
+    const nextProg = updater(prevProg);
     const nextState: HideoutState = {
-      ...hideout,
-      [activeChar.id]: {
-        ...modeState,
-        [station.id]: finalProg,
+      ...hideoutState,
+      [activeCharacter.id]: {
+        ...charHideout,
+        [stationId]: nextProg,
       },
     };
     onSaveHideout(nextState);
+  };
 
-    if (leveledUpTo !== null) {
-      notify(`${station.name.split(" (")[0]} passe au niveau ${leveledUpTo} (${activeChar.name} • ${activeChar.mode}) !`);
-    } else if (blockedSummary) {
-      notify(`Matériaux à 100 %, mais capacité manquante : ${blockedSummary}`);
+  const handleSetLevel = (station: HideoutStationDef, targetLevel: number) => {
+    const clamped = Math.max(0, Math.min(station.levels.length, targetLevel));
+    const currentLvl = charHideout[station.id]?.level || 0;
+    if (clamped === currentLvl) return;
+
+    // When increasing level, enforce capability prerequisites for next level
+    if (clamped > currentLvl) {
+      const nextLvlDef = station.levels.find((l) => l.level === currentLvl + 1);
+      const capChecks = checkLevelCapabilities(nextLvlDef, caps);
+      const missingCaps = capChecks.filter((c) => !c.met);
+      if (missingCaps.length > 0) {
+        onToast(
+          `Capacité requise manquante : ${missingCaps
+            .map((c) => `${c.shortLabel} (${c.current}/${c.required}${c.unit ? " " + c.unit : ""})`)
+            .join(", ")}`,
+          "error",
+        );
+        return;
+      }
+    }
+
+    updateStation(station.id, () => ({
+      level: clamped,
+      collected: {},
+    }));
+    if (clamped > currentLvl) {
+      onToast(
+        `${station.name.split(" (")[0]} amélioré au Niveau ${clamped}`,
+        "success",
+      );
     }
   };
 
-  const adjustReq = (req: HideoutRequirement, delta: number) => {
-    const cur = prog.collected[req.item] || 0;
-    const nextVal = req.isDollars
-      ? cur >= 1
-        ? 0
-        : 1
-      : Math.max(0, Math.min(req.qty, cur + delta));
-    commitStation({
-      ...prog,
-      collected: { ...prog.collected, [req.item]: nextVal },
-    });
+  const handleAdjustItem = (
+    station: HideoutStationDef,
+    itemName: string,
+    nextQty: number,
+    maxQty: number,
+  ) => {
+    const safe = Math.max(0, Math.min(maxQty, nextQty));
+    updateStation(station.id, (prev) => ({
+      ...prev,
+      collected: {
+        ...prev.collected,
+        [itemName]: safe,
+      },
+    }));
   };
 
-  const setReqMax = (req: HideoutRequirement) => {
-    const cur = prog.collected[req.item] || 0;
-    commitStation({
-      ...prog,
-      collected: { ...prog.collected, [req.item]: cur >= req.qty ? 0 : req.qty },
-    });
-  };
-
-  const adjustLevelManual = (delta: number) => {
-    const nextLvl = Math.max(0, Math.min(maxLvl, prog.level + delta));
-    if (nextLvl === prog.level) return;
-    commitStation({ level: nextLvl, collected: {} }, true);
-  };
-
-  const hideoutOverall = useMemo(() => {
-    let cur = 0;
-    let max = 0;
-    for (const st of HIDEOUT_STATIONS) {
-      max += st.levels.length;
-      cur += Math.min(st.levels.length, modeState[st.id]?.level || 0);
+  const sendStationsToTodo = (stations: HideoutStationDef[]) => {
+    const payload = stations.map((st) => ({
+      station: st,
+      prog: charHideout[st.id] || { level: 0, collected: {} },
+    }));
+    const { updated, touchedCount } = buildMergedTodosFromStations(
+      todos,
+      payload,
+      activeCharacter,
+      wikiByName,
+    );
+    if (touchedCount === 0) {
+      onToast("Aucun matériau manquant à ajouter à la To-Do");
+      return;
     }
-    return { cur, max, pct: max > 0 ? Math.round((cur / max) * 100) : 0 };
-  }, [modeState]);
+    onSaveTodos(updated);
+    onToast(
+      `${touchedCount} matériau${touchedCount > 1 ? "x" : ""} synchronisé${touchedCount > 1 ? "s" : ""} vers la To-Do`,
+      "success",
+    );
+  };
 
-  const capList = [
-    { label: "Chaleur", val: caps.heat_control },
-    { label: "Extr./Réac.", val: caps.extraction_reaction },
-    { label: "Filtration", val: caps.filtration_processing },
-    { label: "Analyse", val: caps.analysis_precision },
-    { label: "Sécurité", val: caps.safety },
-    { label: "Calcul", val: caps.compute_capacity },
-    { label: "Électr.", val: caps.electronics_capability },
-    { label: "Méca.", val: caps.mechanical_engineering },
-    { label: "RF", val: caps.sensor_rf },
-  ];
+  const filteredStations = useMemo(() => {
+    const q = normalizeSearch(query.trim());
+    return HIDEOUT_STATIONS.filter((st) => {
+      if (roomFilter !== "ALL" && !st.room.startsWith(roomFilter)) return false;
+      if (highlightedCap) {
+        const providers = CAPABILITY_META[highlightedCap].providerStationIds;
+        if (!providers.includes(st.id)) return false;
+      }
+      if (!q) return true;
+      const hay = normalizeSearch(
+        `${st.name} ${st.room} ${st.levels
+          .flatMap((l) => l.requirements.map((r) => `${r.item} ${r.enName || ""}`))
+          .join(" ")}`,
+      );
+      return hay.includes(q);
+    });
+  }, [roomFilter, query, highlightedCap]);
+
+  const powerPercent =
+    powerProduced > 0 ? Math.min(100, Math.round((powerUsed / powerProduced) * 100)) : 0;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* Live Capabilities HUD */}
-      <div className="caps-hud">
-        <span className={`cap-pill ${caps.available_power > 0 ? "power-ok" : "power-low"}`}>
-          <Zap size={13} color={caps.available_power > 0 ? "var(--accent-hover)" : "var(--red-bright)"} />
-          Énergie : <strong>{caps.available_power} kW</strong>
-          <span style={{ color: "var(--muted)" }}>({powerUsed}/{powerProduced})</span>
-        </span>
-        {capList.map((c) => (
-          <span key={c.label} className={`cap-pill ${c.val > 0 ? "has-val" : ""}`}>
-            {c.label} <strong>{c.val}</strong>
+    <section className="workspace">
+      <header className="workspace-header">
+        <div className="workspace-title-group">
+          <h1 className="workspace-title">Repère (Hideout)</h1>
+          <span className="workspace-subtitle">
+            {totalBuiltLevels} / {totalMaxLevels} niveaux construits •{" "}
+            {activeCharacter.name} ({activeCharacter.mode})
           </span>
-        ))}
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          <span className="tag tag-green tabular" title="Progression globale des établis">
-            Repère {hideoutOverall.cur}/{hideoutOverall.max} ({hideoutOverall.pct}%)
-          </span>
-          <button className="btn btn-accent btn-sm" onClick={onPushAllToTodo}>
-            <Layers size={13} /> Tout envoyer vers To-Do ({activeChar.name})
+        </div>
+        <div className="workspace-actions">
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => sendStationsToTodo(HIDEOUT_STATIONS)}
+          >
+            <ListPlus size={14} />
+            Tous les manquants → To-Do
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="split-layout" style={{ flex: 1 }}>
-        <aside className="sidebar">
-          <div className="list-scroll">
-            <div>
-              <div className="room-heading">Totaux des matériaux</div>
-              {totalViews.map((tv) => (
-                <button
-                  key={tv.id}
-                  className={`list-item ${selectedStationId === tv.id ? "selected" : ""}`}
-                  onClick={() => onSelectStation(tv.id)}
-                >
-                  <div className="list-item-title">
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                      <BarChart3 size={13} color="var(--accent-hover)" />
-                      {tv.label}
-                    </span>
-                  </div>
-                  <div className="list-item-sub">
-                    {tv.roomFilter ? "Cumul de la pièce" : "Tous les établis (0 → MAX)"}
-                  </div>
-                </button>
-              ))}
+      <div className="scroll-body">
+        {/* Live Capabilities Telemetry Strip */}
+        <div className="telemetry-strip">
+          <div className="power-card">
+            <div className="power-card-head">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
+                <Zap size={14} style={{ color: "var(--accent)" }} />
+                Énergie disponible
+              </span>
+              <span className={`power-val ${caps.available_power < 0 ? "low" : ""}`}>
+                {caps.available_power} kW
+              </span>
             </div>
-            {rooms.map(({ room, stations }) => (
-              <div key={room}>
-                <div className="room-heading">{room}</div>
-                {stations.map((st) => {
-                  const stProg = modeState[st.id] ?? { level: 0, collected: {} };
-                  const stMax = st.levels.length;
-                  const isMax = stProg.level >= stMax;
-                  const { percent: stPct, nextLevelDef: stNext } =
-                    getStationProgressPercent(st, stProg);
-                  const stMissingCaps = checkLevelCapabilities(stNext, caps).filter(
-                    (c) => !c.met,
-                  );
-                  const overallStationPct = isMax
-                    ? 100
-                    : Math.round(((stProg.level + stPct / 100) / Math.max(1, stMax)) * 100);
+            <div className="progress-track">
+              <div
+                className={`progress-fill ${
+                  caps.available_power < 0 ? "crimson" : "cyan"
+                }`}
+                style={{ width: `${powerPercent}%` }}
+              />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 11,
+                color: "var(--text-muted)",
+              }}
+              className="mono"
+            >
+              <span>Utilisée : {powerUsed} kW</span>
+              <span>Produite : {powerProduced} kW</span>
+            </div>
+          </div>
 
-                  return (
-                    <button
-                      key={st.id}
-                      className={`list-item ${!activeTotalView && st.id === station.id ? "selected" : ""}`}
-                      onClick={() => onSelectStation(st.id)}
-                    >
-                      <div className="list-item-title">
-                        <span>{st.name.split(" (")[0]}</span>
-                        <span
-                          className={`tag tabular ${
-                            isMax
-                              ? "tag-green"
-                              : stMissingCaps.length > 0
-                                ? "tag-red"
-                                : stPct > 0
-                                  ? "tag-amber"
-                                  : "tag-blue"
-                          }`}
-                        >
-                          {isMax ? `MAX` : `Niv. ${stProg.level}/${stMax} • ${stPct}%`}
-                        </span>
-                      </div>
-                      <div className="list-item-sub">
-                        {isMax
-                          ? "Amélioré au maximum"
-                          : stMissingCaps.length > 0
-                            ? `⚠ Manque ${stMissingCaps[0].shortLabel} ${stMissingCaps[0].current}/${stMissingCaps[0].required}`
-                            : st.name.match(/\(([^)]+)\)/)?.[1] ?? ""}
-                      </div>
-                      <div className="mini-progress-track">
-                        <div
-                          className={`mini-progress-fill ${
-                            isMax ? "full" : stMissingCaps.length > 0 ? "blocked" : ""
-                          }`}
-                          style={{ width: `${overallStationPct}%` }}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="caps-matrix">
+            {CAPABILITY_DISPLAY_ORDER.map((capKey) => {
+              const meta = CAPABILITY_META[capKey];
+              const val = caps[capKey] || 0;
+              const isHighlighted = highlightedCap === capKey;
+              return (
+                <button
+                  key={capKey}
+                  className={`cap-pill ${val > 0 ? "has-val" : ""} ${
+                    isHighlighted ? "highlighted" : ""
+                  }`}
+                  onClick={() =>
+                    setHighlightedCap((cur) => (cur === capKey ? null : capKey))
+                  }
+                  title={`${meta.label} — Cliquer pour filtrer les établis fournisseurs`}
+                >
+                  <span>{meta.shortLabel}</span>
+                  <strong>{val}</strong>
+                </button>
+              );
+            })}
+            {highlightedCap && (
+              <button
+                className="btn btn-ghost btn-xs"
+                onClick={() => setHighlightedCap(null)}
+              >
+                <X size={12} />
+                Tout afficher
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Filter Toolbar */}
+        <div className="filter-toolbar">
+          <div className="segmented">
+            {ROOM_FILTERS.map((rf) => (
+              <button
+                key={rf.id}
+                className={`segmented-btn ${roomFilter === rf.id ? "active" : ""}`}
+                onClick={() => setRoomFilter(rf.id)}
+              >
+                {rf.label}
+              </button>
             ))}
           </div>
-        </aside>
 
-        <section className="content-pane">
-          {activeTotalView && computedTotals ? (
-            <div key={activeTotalView.id} className="animate-content">
-              <div className="wiki-header">
-                <div>
-                  <div style={{ fontSize: 11.5, color: "var(--accent-hover)", fontWeight: 700, letterSpacing: "0.06em" }}>
-                    RÉCAPITULATIF DU REPÈRE — {activeChar.name.toUpperCase()} ({activeChar.mode})
-                  </div>
-                  <h1 style={{ margin: "4px 0 8px", fontSize: 23, fontWeight: 800 }}>
-                    {activeTotalView.label}
-                  </h1>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <span className="tag tag-amber tabular">
-                      {computedTotals.items.length} matériaux différents
-                    </span>
-                    <span className={`tag tabular ${computedTotals.remainingDollars > 0 ? "tag-amber" : "tag-green"}`}>
-                      Dollars US :{" "}
-                      {totalFilter === "REMAINING"
-                        ? `${computedTotals.remainingDollars.toLocaleString("fr-FR")} $ restants`
-                        : `${computedTotals.totalDollars.toLocaleString("fr-FR")} $ au total`}
-                    </span>
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <div className="segmented">
-                    <button
-                      type="button"
-                      className={`seg-btn ${totalFilter === "REMAINING" ? "active" : ""}`}
-                      onClick={() => setTotalFilter("REMAINING")}
-                    >
-                      Restant à trouver
-                    </button>
-                    <button
-                      type="button"
-                      className={`seg-btn ${totalFilter === "ALL" ? "active" : ""}`}
-                      onClick={() => setTotalFilter("ALL")}
-                    >
-                      Total complet (0 → MAX)
-                    </button>
-                  </div>
-                  <button
-                    className="btn btn-green btn-sm"
-                    onClick={() => {
-                      const list = computedTotals.items
-                        .map((it) => ({
-                          item: it.item,
-                          enName: it.enName,
-                          qty: totalFilter === "REMAINING" ? it.remainingQty : it.totalQty,
-                        }))
-                        .filter((it) => it.qty > 0);
-                      onPushTotalsToTodo(activeTotalView.label, list);
-                    }}
-                  >
-                    <PlusCircle size={13} /> Ajouter à la To-Do ({activeChar.name})
-                  </button>
-                </div>
-              </div>
+          <div className="search-box" style={{ width: 280 }}>
+            <Search size={14} className="search-box-icon" />
+            <input
+              type="text"
+              className="field-input"
+              placeholder="Filtrer un établi ou matériau..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                className="search-box-clear"
+                onClick={() => setQuery("")}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
 
-              <div style={{ marginBottom: 14 }}>
-                <div className="search-field">
-                  <Search size={14} className="search-field-icon" />
-                  <input
-                    className="input"
-                    placeholder="Filtrer un matériau dans le total..."
-                    value={totalSearch}
-                    onChange={(e) => setTotalSearch(e.target.value)}
-                  />
-                  {totalSearch && (
-                    <button
-                      type="button"
-                      className="search-clear-btn"
-                      title="Effacer"
-                      onClick={() => setTotalSearch("")}
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-              </div>
+        {/* Stations Grid */}
+        <div className="station-grid">
+          {filteredStations.map((station) => {
+            const prog = charHideout[station.id] || { level: 0, collected: {} };
+            const maxLevel = station.levels.length;
+            const isMaxed = prog.level >= maxLevel;
+            const { percent, nextLevelDef, missingList } = getStationProgressPercent(
+              station,
+              prog,
+            );
+            const capChecks = checkLevelCapabilities(nextLevelDef, caps);
+            const allCapsMet = capChecks.every((c) => c.met);
+            const allMaterialsReady = missingList.length === 0;
+            const frName = station.name.split(" (")[0];
+            const enMatch = station.name.match(/\(([^)]+)\)$/);
+            const roomShort = station.room.split(" (")[0];
 
-              <div className="card">
-                {computedTotals.items
-                  .filter((it) => {
-                    if (totalFilter === "REMAINING" && it.remainingQty <= 0) return false;
-                    const q = totalSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      it.item.toLowerCase().includes(q) ||
-                      (it.enName || "").toLowerCase().includes(q)
-                    );
-                  })
-                  .map((it) => {
-                    const done = it.remainingQty <= 0;
-                    const isExpanded = Boolean(expandedTotals[it.item]);
-                    const hasUsages = it.usages.length > 0;
-                    const wikiMatch =
-                      wikiByName.get(it.item.toLowerCase()) ??
-                      (it.enName ? wikiByName.get(it.enName.toLowerCase()) : undefined);
-                    return (
-                      <div key={it.item} style={{ marginBottom: 6 }}>
-                        <div className={`req-row ${done ? "ok" : ""}`} style={{ marginBottom: 0 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                            <button
-                              className="btn btn-sm"
-                              style={{
-                                padding: "4px 6px",
-                                opacity: hasUsages ? 1 : 0.35,
-                                cursor: hasUsages ? "pointer" : "default",
-                              }}
-                              disabled={!hasUsages}
-                              title={
-                                hasUsages
-                                  ? isExpanded
-                                    ? "Masquer le détail par établi"
-                                    : "Afficher les établis non complétés qui ont besoin de ce matériau"
-                                  : "Aucun établi restant"
-                              }
-                              onClick={() => hasUsages && toggleExpandTotal(it.item)}
-                            >
-                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                            </button>
-                            <div
-                              style={{ cursor: hasUsages ? "pointer" : "default", minWidth: 0 }}
-                              onClick={() => hasUsages && toggleExpandTotal(it.item)}
-                            >
-                              <div style={{ fontWeight: 600, fontSize: 13 }}>
-                                {it.item}
-                                {it.enName && (
-                                  <span style={{ color: "var(--muted)", fontWeight: 400, marginLeft: 6, fontSize: 12 }}>
-                                    ({it.enName})
-                                  </span>
-                                )}
-                              </div>
-                              <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                                Total 0 → MAX : {it.totalQty}
-                                {hasUsages && (
-                                  <span>
-                                    {" "}• {it.usages.length} {it.usages.length > 1 ? "endroits non complétés" : "endroit non complété"}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                            {wikiMatch && (
-                              <button
-                                className="btn btn-sm"
-                                title="Ouvrir la fiche wiki"
-                                onClick={() => onOpenWikiEntry(wikiMatch)}
-                              >
-                                <BookOpen size={12} />
-                              </button>
-                            )}
-                            <span className={`tag ${done ? "tag-green" : "tag-amber"}`}>
-                              {totalFilter === "REMAINING"
-                                ? `Manque ${it.remainingQty} / ${it.totalQty}`
-                                : `Total : ${it.totalQty}${!done ? ` (reste ${it.remainingQty})` : " ✓"}`}
-                            </span>
-                            {(totalFilter === "REMAINING" ? it.remainingQty : it.totalQty) > 0 && (
-                              <button
-                                className="btn btn-sm btn-accent"
-                                title="Ajouter cet item à la To-Do"
-                                onClick={() =>
-                                  onPushTotalsToTodo(activeTotalView.label, [
-                                    {
-                                      item: it.item,
-                                      enName: it.enName,
-                                      qty:
-                                        totalFilter === "REMAINING"
-                                          ? it.remainingQty
-                                          : it.totalQty,
-                                    },
-                                  ])
-                                }
-                              >
-                                <Plus size={12} /> To-Do
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {isExpanded && hasUsages && (
-                          <div
-                            style={{
-                              marginTop: 4,
-                              marginLeft: 28,
-                              padding: "8px 10px",
-                              borderRadius: 8,
-                              background: "rgba(255,255,255,0.03)",
-                              border: "1px solid var(--border)",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 6,
-                            }}
-                          >
-                            {it.usages.map((u) => (
-                              <button
-                                key={`${u.stationId}-lvl-${u.level}`}
-                                onClick={() => onSelectStation(u.stationId)}
-                                title="Cliquer pour ouvrir cet établi"
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 8,
-                                  width: "100%",
-                                  background: "rgba(255,255,255,0.02)",
-                                  border: "1px solid rgba(255,255,255,0.06)",
-                                  borderRadius: 6,
-                                  padding: "6px 10px",
-                                  color: "inherit",
-                                  cursor: "pointer",
-                                  textAlign: "left",
-                                  fontSize: 12,
-                                }}
-                              >
-                                <span>
-                                  <strong>{u.stationName}</strong>{" "}
-                                  <span className="tag tag-blue" style={{ marginLeft: 4 }}>
-                                    Niv. {u.level}
-                                  </span>
-                                  {!activeTotalView.roomFilter && (
-                                    <span style={{ color: "var(--muted)", marginLeft: 8, fontSize: 11 }}>
-                                      {u.roomName}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="tag tag-amber">
-                                  {u.isNext && u.have > 0
-                                    ? `Manque ${u.missing} (${u.have}/${u.needed})`
-                                    : `Manque ${u.missing}`}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                {computedTotals.totalDollars > 0 && (() => {
-                  const dollarKey = "__dollars_us__";
-                  const dollarExpanded = Boolean(expandedTotals[dollarKey]);
-                  const hasDollarUsages = computedTotals.dollarUsages.length > 0;
-                  return (
-                    <div style={{ marginTop: 10 }}>
-                      <div
-                        className={`req-row ${computedTotals.remainingDollars <= 0 ? "ok" : ""}`}
-                        style={{ marginBottom: 0, borderColor: "rgba(245,158,11,0.45)" }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <button
-                            className="btn btn-sm"
-                            style={{
-                              padding: "4px 6px",
-                              opacity: hasDollarUsages ? 1 : 0.35,
-                              cursor: hasDollarUsages ? "pointer" : "default",
-                            }}
-                            disabled={!hasDollarUsages}
-                            title={
-                              hasDollarUsages
-                                ? dollarExpanded
-                                  ? "Masquer le détail par établi"
-                                  : "Afficher les établis non complétés qui demandent des Dollars US"
-                                : "Aucun établi restant"
-                            }
-                            onClick={() => hasDollarUsages && toggleExpandTotal(dollarKey)}
-                          >
-                            {dollarExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                          </button>
-                          <div
-                            style={{ cursor: hasDollarUsages ? "pointer" : "default" }}
-                            onClick={() => hasDollarUsages && toggleExpandTotal(dollarKey)}
-                          >
-                            <div style={{ fontWeight: 700, fontSize: 14 }}>Dollars US</div>
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                              Total 0 → MAX : {computedTotals.totalDollars.toLocaleString("fr-FR")} $
-                              {hasDollarUsages && (
-                                <span>
-                                  {" "}• {computedTotals.dollarUsages.length} {computedTotals.dollarUsages.length > 1 ? "endroits non complétés" : "endroit non complété"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <span
-                          className={`tag ${
-                            computedTotals.remainingDollars <= 0 ? "tag-green" : "tag-amber"
-                          }`}
-                        >
-                          {computedTotals.remainingDollars <= 0
-                            ? "Complet ✓"
-                            : `Reste ${computedTotals.remainingDollars.toLocaleString("fr-FR")} $`}
+            return (
+              <div
+                key={station.id}
+                ref={(el) => {
+                  stationRefs.current[station.id] = el;
+                }}
+                className={`station-card ${isMaxed ? "maxed" : ""} ${
+                  flashStation === station.id ? "flash-focus" : ""
+                }`}
+              >
+                <div className="station-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                      <span className="tag" style={{ fontSize: 10 }}>
+                        {roomShort}
+                      </span>
+                      {nextLevelDef?.provides && (
+                        <span className="tag tag-accent" style={{ fontSize: 10 }}>
+                          {formatProvidesSummary(nextLevelDef.provides)}
                         </span>
-                      </div>
+                      )}
+                    </div>
+                    <h2 className="station-title">{frName}</h2>
+                    {enMatch && <div className="station-sub">{enMatch[1]}</div>}
+                  </div>
 
-                      {dollarExpanded && hasDollarUsages && (
-                        <div
-                          style={{
-                            marginTop: 4,
-                            marginLeft: 28,
-                            padding: "8px 10px",
-                            borderRadius: 8,
-                            background: "rgba(255,255,255,0.03)",
-                            border: "1px solid var(--border)",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 6,
-                          }}
-                        >
-                          {computedTotals.dollarUsages.map((u) => (
+                  <div className="level-stepper" title="Ajuster le niveau de l'établi">
+                    <button
+                      className="level-stepper-btn"
+                      disabled={prog.level <= 0}
+                      onClick={() => handleSetLevel(station, prog.level - 1)}
+                      aria-label="Diminuer le niveau"
+                    >
+                      <Minus size={13} />
+                    </button>
+                    <span className="level-stepper-val">
+                      Niv. {prog.level}/{maxLevel}
+                    </span>
+                    <button
+                      className="level-stepper-btn"
+                      disabled={prog.level >= maxLevel}
+                      onClick={() => handleSetLevel(station, prog.level + 1)}
+                      aria-label="Augmenter le niveau"
+                    >
+                      <Plus size={13} />
+                    </button>
+                  </div>
+                </div>
+
+                {isMaxed ? (
+                  <div className="station-body" style={{ justifyContent: "center", padding: "22px 15px" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        color: "var(--emerald)",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <CheckCircle2 size={17} />
+                      <span>Établi au niveau maximal ({maxLevel}/{maxLevel})</span>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="station-body">
+                      {/* Prerequisite Capabilities */}
+                      {capChecks.length > 0 && (
+                        <div className="station-prereq-row">
+                          {capChecks.map((chk) => (
                             <button
-                              key={`usd-${u.stationId}-lvl-${u.level}`}
-                              onClick={() => onSelectStation(u.stationId)}
-                              title="Cliquer pour ouvrir cet établi"
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 8,
-                                width: "100%",
-                                background: "rgba(255,255,255,0.02)",
-                                border: "1px solid rgba(255,255,255,0.06)",
-                                borderRadius: 6,
-                                padding: "6px 10px",
-                                color: "inherit",
-                                cursor: "pointer",
-                                textAlign: "left",
-                                fontSize: 12,
+                              key={chk.key}
+                              type="button"
+                              className={`prereq-chip ${chk.met ? "met" : "unmet"}`}
+                              onClick={() => {
+                                if (!chk.met && chk.providerStationIds[0]) {
+                                  jumpToStation(chk.providerStationIds[0]);
+                                }
                               }}
+                              title={
+                                chk.met
+                                  ? `${chk.label} satisfaite`
+                                  : `Manquant — Cliquer pour voir l'établi fournisseur`
+                              }
                             >
+                              {chk.met ? (
+                                <Check size={12} />
+                              ) : (
+                                <AlertTriangle size={12} />
+                              )}
                               <span>
-                                <strong>{u.stationName}</strong>{" "}
-                                <span className="tag tag-blue" style={{ marginLeft: 4 }}>
-                                  Niv. {u.level}
-                                </span>
-                                {!activeTotalView.roomFilter && (
-                                  <span style={{ color: "var(--muted)", marginLeft: 8, fontSize: 11 }}>
-                                    {u.roomName}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="tag tag-amber">
-                                {u.missing.toLocaleString("fr-FR")} $
+                                {chk.shortLabel} {chk.current}/{chk.required}
+                                {chk.unit ? ` ${chk.unit}` : ""}
                               </span>
                             </button>
                           ))}
                         </div>
                       )}
+
+                      {/* Required Materials for Next Level */}
+                      <div className="req-list">
+                        {nextLevelDef?.requirements.map((req) => {
+                          const have = Math.min(
+                            req.qty,
+                            Math.max(0, prog.collected[req.item] || 0),
+                          );
+                          const isDone = have >= req.qty;
+                          const hasWiki =
+                            !req.isDollars &&
+                            (wikiByName.has(req.item.toLowerCase()) ||
+                              (req.enName && wikiByName.has(req.enName.toLowerCase())));
+
+                          return (
+                            <div
+                              key={req.item}
+                              className={`req-row ${isDone ? "done" : ""}`}
+                            >
+                              <div className="req-left">
+                                <button
+                                  type="button"
+                                  className={`check-box ${isDone ? "checked" : ""}`}
+                                  onClick={() =>
+                                    handleAdjustItem(
+                                      station,
+                                      req.item,
+                                      isDone ? 0 : req.qty,
+                                      req.qty,
+                                    )
+                                  }
+                                  aria-label={`Basculer ${req.item}`}
+                                >
+                                  {isDone && <Check size={12} strokeWidth={3} />}
+                                </button>
+                                <span className="req-name" title={req.enName || req.item}>
+                                  {req.item}
+                                </span>
+                                {hasWiki && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-icon btn-xs"
+                                    onClick={() =>
+                                      onOpenWiki(req.enName || req.item)
+                                    }
+                                    title="Voir dans le Wiki"
+                                  >
+                                    <BookOpen size={12} />
+                                  </button>
+                                )}
+                              </div>
+
+                              {!req.isDollars && (
+                                <div className="req-controls">
+                                  <button
+                                    type="button"
+                                    className="qty-btn"
+                                    disabled={have <= 0}
+                                    onClick={() =>
+                                      handleAdjustItem(
+                                        station,
+                                        req.item,
+                                        have - 1,
+                                        req.qty,
+                                      )
+                                    }
+                                  >
+                                    <Minus size={11} />
+                                  </button>
+                                  <span className="qty-readout">
+                                    {have}/{req.qty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="qty-btn"
+                                    disabled={have >= req.qty}
+                                    onClick={() =>
+                                      handleAdjustItem(
+                                        station,
+                                        req.item,
+                                        have + 1,
+                                        req.qty,
+                                      )
+                                    }
+                                  >
+                                    <Plus size={11} />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  );
-                })()}
-              </div>
-            </div>
-          ) : (
-          <div key={station.id} className="animate-content">
-          <div className="wiki-header">
-            <div>
-              <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{station.room}</div>
-              <h1 style={{ margin: "4px 0 8px", fontSize: 23, fontWeight: 800 }}>{station.name}</h1>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <span className="tag tag-amber tabular">
-                  Niveau actuel : {prog.level} / {maxLvl}
-                </span>
-                {nextLevelDef && formatProvidesSummary(nextLevelDef.provides) && (
-                  <span className="tag tag-green">
-                    Niv. {nextLevelDef.level} confère : {formatProvidesSummary(nextLevelDef.provides)}
-                  </span>
+
+                    <div className="station-foot">
+                      <div className="progress-track">
+                        <div
+                          className={`progress-fill ${
+                            allMaterialsReady && allCapsMet ? "emerald" : ""
+                          }`}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <div className="station-foot-actions">
+                        <button
+                          className="btn btn-sm"
+                          disabled={missingList.length === 0}
+                          onClick={() => sendStationsToTodo([station])}
+                        >
+                          <ListPlus size={13} />
+                          Manquants → To-Do
+                        </button>
+                        <button
+                          className={`btn btn-sm ${
+                            allMaterialsReady && allCapsMet ? "btn-emerald" : ""
+                          }`}
+                          disabled={!allCapsMet}
+                          onClick={() => handleSetLevel(station, prog.level + 1)}
+                          title={
+                            !allCapsMet
+                              ? "Capacités requises insuffisantes"
+                              : `Passer au niveau ${prog.level + 1}`
+                          }
+                        >
+                          <Sparkles size={13} />
+                          Passer Niv. {prog.level + 1}
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
-            </div>
-
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <button
-                className="btn btn-sm"
-                disabled={prog.level <= 0}
-                onClick={() => adjustLevelManual(-1)}
-              >
-                <Minus size={13} /> Niv.
-              </button>
-              <button
-                className="btn btn-sm"
-                disabled={prog.level >= maxLvl}
-                onClick={() => adjustLevelManual(1)}
-              >
-                <Plus size={13} /> Niv.
-              </button>
-              {nextLevelDef && (
-                <button
-                  className="btn btn-accent btn-sm"
-                  onClick={() => onPushStationToTodo(station)}
-                >
-                  <PlusCircle size={13} /> Envoyer manquants vers To-Do
-                </button>
-              )}
-            </div>
-          </div>
-
-          {!nextLevelDef ? (
-            <div className="card" style={{ borderColor: "var(--green-border)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <CheckCircle2 size={24} color="var(--green-bright)" />
-                <div>
-                  <strong>Niveau maximum atteint ({maxLvl}/{maxLvl})</strong>
-                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-                    Cet établi est entièrement amélioré pour {activeChar.name} ({activeChar.mode}).
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              {canUpgradeNow && (
-                <div className="card" style={{ borderColor: "var(--green-border)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <div>
-                    <strong style={{ color: "var(--green-bright)" }}>
-                      Prêt pour l'amélioration au niveau {nextLevelDef.level} !
-                    </strong>
-                    <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-                      Tous les matériaux et capacités requises sont réunis.
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-green"
-                    onClick={() => commitStation({ ...prog })}
-                  >
-                    <ArrowUpCircle size={15} /> Passer au niveau {nextLevelDef.level}
-                  </button>
-                </div>
-              )}
-
-              {capChecks.length > 0 && (
-                <div className="card">
-                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>Capacités requises (Niv. {nextLevelDef.level})</span>
-                    {missingCaps.length > 0 ? (
-                      <span className="tag tag-red">
-                        {missingCaps.length} manquante(s) — bloque le passage auto
-                      </span>
-                    ) : (
-                      <span className="tag tag-green">Toutes remplies</span>
-                    )}
-                  </div>
-
-                  {capChecks.map((check) => {
-                    const unit = check.unit ? ` ${check.unit}` : "";
-                    const providers = check.providerStationIds
-                      .map((id) => HIDEOUT_STATIONS.find((s) => s.id === id))
-                      .filter((s): s is HideoutStationDef => Boolean(s));
-
-                    return (
-                      <div
-                        key={check.key}
-                        className={`req-row ${check.met ? "ok" : "blocked"}`}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          {check.met ? (
-                            <CheckCircle2 size={18} color="var(--green-bright)" />
-                          ) : (
-                            <AlertTriangle size={18} color="var(--red-bright)" />
-                          )}
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: 13 }}>{check.label}</div>
-                            <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                              Fourni par : {providers.map((p) => p.name.split(" (")[0]).join(" / ")}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span className={`tag tabular ${check.met ? "tag-green" : "tag-red"}`}>
-                            {check.current} / {check.required}{unit}
-                          </span>
-                          {!check.met &&
-                            providers.map((prov) => (
-                              <button
-                                key={prov.id}
-                                className="btn btn-sm"
-                                onClick={() => onSelectStation(prov.id)}
-                              >
-                                Ouvrir {prov.name.split(" (")[0]}
-                              </button>
-                            ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong className="tabular">
-                    Matériaux requis — Niveau {nextLevelDef.level} ({percent}%)
-                  </strong>
-                  <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                    Passage auto au niveau {nextLevelDef.level} à 100 %
-                  </span>
-                </div>
-                <div className="progress-bar" style={{ marginBottom: 14 }}>
-                  <div
-                    className={`progress-fill ${percent >= 100 ? "full" : ""}`}
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-
-                {nextLevelDef.requirements.map((req) => {
-                  const have = Math.min(
-                    req.qty,
-                    Math.max(0, prog.collected[req.item] || 0),
-                  );
-                  const done = have >= req.qty;
-                  const missing = Math.max(0, req.qty - have);
-                  const wikiMatch = !req.isDollars
-                    ? (wikiByName.get(req.item.toLowerCase()) ??
-                      (req.enName
-                        ? wikiByName.get(req.enName.toLowerCase())
-                        : undefined))
-                    : undefined;
-
-                  return (
-                    <div key={req.item} className={`req-row ${done ? "ok" : ""}`}>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>
-                          {req.item}
-                          {req.enName && !req.isDollars && (
-                            <span style={{ color: "var(--muted)", fontWeight: 400, marginLeft: 6, fontSize: 12 }}>
-                              ({req.enName})
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 11, color: done ? "var(--green-bright)" : "var(--muted)" }} className="tabular">
-                          {req.isDollars
-                            ? done
-                              ? "Argent prêt"
-                              : "À préparer"
-                            : done
-                              ? `Complet (${have} / ${req.qty})`
-                              : `${have} / ${req.qty} • Manque ${missing}`}
-                        </div>
-                      </div>
-
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        {wikiMatch && (
-                          <button
-                            className="btn btn-sm"
-                            title="Ouvrir la fiche wiki"
-                            onClick={() => onOpenWikiEntry(wikiMatch)}
-                          >
-                            <BookOpen size={12} />
-                          </button>
-                        )}
-                        {req.isDollars ? (
-                          <button
-                            className={`btn btn-sm ${done ? "btn-green" : "btn-accent"}`}
-                            onClick={() => adjustReq(req, 1)}
-                          >
-                            {done ? "✓ Argent prêt" : "Cocher « Argent prêt »"}
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              className="btn btn-sm"
-                              disabled={have <= 0}
-                              onClick={() => adjustReq(req, -1)}
-                            >
-                              <Minus size={12} />
-                            </button>
-                            <button
-                              className="btn btn-sm btn-accent"
-                              onClick={() => adjustReq(req, 1)}
-                            >
-                              <Plus size={12} /> 1
-                            </button>
-                            <button
-                              className={`btn btn-sm ${done ? "" : "btn-green"}`}
-                              onClick={() => setReqMax(req)}
-                            >
-                              {done ? "0" : "Max"}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          </div>
-          )}
-        </section>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
