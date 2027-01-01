@@ -122,7 +122,8 @@ export function SpotlightApp() {
       if (!loadedWikiPathRef.current) {
         window.gzw.getConfig().then(loadForConfig).catch(() => {});
       }
-      setTimeout(() => inputRef.current?.focus(), 20);
+      inputRef.current?.focus();
+      requestAnimationFrame(() => inputRef.current?.focus());
     });
     const unsubTodos = window.gzw.onTodosUpdated((next) => setTodos(next));
     const unsubHideout = window.gzw.onHideoutUpdated((next) =>

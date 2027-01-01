@@ -483,6 +483,10 @@ function createMainWindow() {
       clearTimeout(boundsTimer);
       boundsTimer = null;
     }
+    if (spotlightPrewarmTimer) {
+      clearTimeout(spotlightPrewarmTimer);
+      spotlightPrewarmTimer = null;
+    }
     mainWindow = null;
     if (spotlightWindow && !spotlightWindow.isDestroyed()) {
       spotlightWindow.close();
@@ -494,6 +498,11 @@ const IS_WAYLAND =
   process.platform === "linux" &&
   (Boolean(process.env.WAYLAND_DISPLAY) ||
     process.env.XDG_SESSION_TYPE === "wayland");
+
+let spotlightReady = false;
+let spotlightShown = false;
+let spotlightShowPending = false;
+let spotlightPrewarmTimer = null;
 
 function getRealCursorPoint() {
   // 1. Sur Hyprland (Wayland), hyprctl donne la vraie position globale du curseur
@@ -555,24 +564,67 @@ function getSpotlightDisplayAndBounds() {
   };
 }
 
+function revealSpotlightWindow(win) {
+  if (!win || win.isDestroyed()) return;
+  const latest = getSpotlightDisplayAndBounds();
+  if (!latest.omitPositionOnWayland) {
+    win.setBounds(latest.bounds);
+  }
+  win.setAlwaysOnTop(true, "screen-saver");
+  spotlightShown = true;
+  spotlightShowPending = false;
+  win.show();
+  if (!latest.omitPositionOnWayland) {
+    win.setPosition(latest.bounds.x, latest.bounds.y);
+  }
+  win.focus();
+  win.webContents.send("spotlight:focus");
+}
+
+function scheduleSpotlightPrewarm() {
+  if (!IS_WAYLAND) return;
+  if (spotlightPrewarmTimer) {
+    clearTimeout(spotlightPrewarmTimer);
+  }
+  spotlightPrewarmTimer = setTimeout(() => {
+    spotlightPrewarmTimer = null;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (!spotlightWindow || spotlightWindow.isDestroyed()) {
+      createSpotlightWindow(false);
+    }
+  }, 150);
+}
+
 function closeOrHideSpotlight() {
+  spotlightShowPending = false;
   if (!spotlightWindow || spotlightWindow.isDestroyed()) {
     spotlightWindow = null;
+    spotlightReady = false;
+    spotlightShown = false;
     return;
   }
   const win = spotlightWindow;
+  spotlightShown = false;
   if (IS_WAYLAND) {
     spotlightWindow = null;
+    spotlightReady = false;
     win.close();
+    scheduleSpotlightPrewarm();
   } else {
     win.hide();
   }
 }
 
 function createSpotlightWindow(showImmediately = false) {
+  if (spotlightPrewarmTimer) {
+    clearTimeout(spotlightPrewarmTimer);
+    spotlightPrewarmTimer = null;
+  }
   if (spotlightWindow && !spotlightWindow.isDestroyed()) {
     const oldWin = spotlightWindow;
     spotlightWindow = null;
+    spotlightReady = false;
+    spotlightShown = false;
     oldWin.destroy();
   }
 
@@ -602,29 +654,24 @@ function createSpotlightWindow(showImmediately = false) {
 
   const win = new BrowserWindow(winOpts);
   spotlightWindow = win;
+  spotlightReady = false;
+  spotlightShown = false;
+  spotlightShowPending = showImmediately;
   attachWindowSecurityGuards(win);
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.setAlwaysOnTop(true, "screen-saver");
   win.loadURL(getAppUrl("spotlight"));
 
-  if (showImmediately) {
-    win.once("ready-to-show", () => {
-      if (win.isDestroyed() || spotlightWindow !== win) return;
-      const latest = getSpotlightDisplayAndBounds();
-      if (!latest.omitPositionOnWayland) {
-        win.setBounds(latest.bounds);
-      }
-      win.show();
-      if (!latest.omitPositionOnWayland) {
-        win.setPosition(latest.bounds.x, latest.bounds.y);
-      }
-      win.focus();
-      win.webContents.send("spotlight:focus");
-    });
-  }
+  win.once("ready-to-show", () => {
+    if (win.isDestroyed() || spotlightWindow !== win) return;
+    spotlightReady = true;
+    if (spotlightShowPending) {
+      revealSpotlightWindow(win);
+    }
+  });
 
   win.on("blur", () => {
-    if (!win.isDestroyed() && win.isVisible() && spotlightWindow === win) {
+    if (!win.isDestroyed() && (spotlightShown || win.isVisible()) && spotlightWindow === win) {
       closeOrHideSpotlight();
     }
   });
@@ -632,30 +679,34 @@ function createSpotlightWindow(showImmediately = false) {
   win.on("closed", () => {
     if (spotlightWindow === win) {
       spotlightWindow = null;
+      spotlightReady = false;
+      spotlightShown = false;
+      spotlightShowPending = false;
     }
   });
 }
 
 function toggleSpotlight() {
+  if (spotlightPrewarmTimer) {
+    clearTimeout(spotlightPrewarmTimer);
+    spotlightPrewarmTimer = null;
+  }
+
   if (spotlightWindow && !spotlightWindow.isDestroyed()) {
-    if (IS_WAYLAND || spotlightWindow.isVisible()) {
+    if (spotlightShown || spotlightWindow.isVisible()) {
       closeOrHideSpotlight();
       return;
     }
-  }
-
-  if (IS_WAYLAND || !spotlightWindow || spotlightWindow.isDestroyed()) {
-    createSpotlightWindow(true);
+    if (spotlightReady) {
+      revealSpotlightWindow(spotlightWindow);
+      return;
+    }
+    // Fenêtre déjà en cours de pré-chargement : afficher dès qu'elle est prête
+    spotlightShowPending = true;
     return;
   }
 
-  const { bounds } = getSpotlightDisplayAndBounds();
-  spotlightWindow.setBounds(bounds);
-  spotlightWindow.setAlwaysOnTop(true, "screen-saver");
-  spotlightWindow.show();
-  spotlightWindow.setPosition(bounds.x, bounds.y);
-  spotlightWindow.focus();
-  spotlightWindow.webContents.send("spotlight:focus");
+  createSpotlightWindow(true);
 }
 
 function registerSpotlightShortcut(shortcut) {
@@ -905,7 +956,7 @@ if (!gotLock) {
     }
 
     createMainWindow();
-    if (!IS_WAYLAND) createSpotlightWindow(false);
+    createSpotlightWindow(false);
 
     let spotlightRegistered = registerSpotlightShortcut(cfg.shortcuts.spotlightGlobal);
 

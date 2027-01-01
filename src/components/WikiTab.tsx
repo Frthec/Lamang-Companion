@@ -199,7 +199,22 @@ export function WikiTab({
     setRawLinks([]);
     window.gzw.readWikiFile(selectedEntry.filePath).then((res) => {
       if (cancelled) return;
-      const rendered = markdownToHtml(res.content);
+      const headerTitle = selectedEntry.frenchTitle || selectedEntry.name;
+      const normHeader = normalizeSearch(headerTitle);
+      const mdLines = res.content.replace(/\r\n/g, "\n").split("\n");
+      for (let i = 0; i < mdLines.length; i++) {
+        const t = mdLines[i].trim();
+        if (!t || /^<!--[\s\S]*?-->$/.test(t)) continue;
+        const h1Match = t.match(/^#\s+(.+)$/);
+        if (h1Match) {
+          const cleaned = h1Match[1].replace(/[*_`]/g, "").trim();
+          if (normalizeSearch(cleaned) === normHeader) {
+            mdLines.splice(i, 1);
+          }
+        }
+        break;
+      }
+      const rendered = markdownToHtml(mdLines.join("\n"));
       const entryData = { html: rendered, rawLinks: res.rawLinks };
       cache.set(selectedEntry.filePath, entryData);
       if (cache.size > 40) {

@@ -58,6 +58,15 @@ class AppErrorBoundary extends React.Component<
 if (window.location.hash === "#spotlight") {
   document.documentElement.classList.add("spotlight-body");
   document.body.classList.add("spotlight-body");
+} else {
+  // Load modern web fonts asynchronously so startup & Spotlight never wait on network
+  window.setTimeout(() => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href =
+      "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap";
+    document.head.appendChild(link);
+  }, 0);
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
