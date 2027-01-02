@@ -140,13 +140,27 @@ export function SettingsModal({
     onToast("Profil supprimé");
   };
 
+  const activeChannel: UpdateChannel =
+    config.updateChannel ||
+    updateState?.channel ||
+    (/-/.test(updateState?.currentVersion || "") ? "prerelease" : "stable");
+
   const handleChannelChange = async (channel: UpdateChannel) => {
+    if (activeChannel === channel || updateState?.status === "downloading") return;
     await onSaveConfig({ updateChannel: channel });
     onToast(
       channel === "prerelease"
         ? "Canal Pré-release (bêta) sélectionné"
         : "Canal Release (stable) sélectionné",
     );
+    setChecking(true);
+    try {
+      await gzw.checkForUpdates();
+    } catch {
+      // L'état d'erreur est diffusé via update:status
+    } finally {
+      setChecking(false);
+    }
   };
 
   const handleCheckUpdates = async () => {
@@ -404,19 +418,21 @@ export function SettingsModal({
 
                   <div className="segmented">
                     <button
+                      type="button"
                       className={`segmented-btn ${
-                        (config.updateChannel || "stable") === "stable"
-                          ? "active"
-                          : ""
+                        activeChannel === "stable" ? "active" : ""
                       }`}
+                      disabled={updateState?.status === "downloading"}
                       onClick={() => handleChannelChange("stable")}
                     >
                       Release (stable)
                     </button>
                     <button
+                      type="button"
                       className={`segmented-btn ${
-                        config.updateChannel === "prerelease" ? "active" : ""
+                        activeChannel === "prerelease" ? "active" : ""
                       }`}
+                      disabled={updateState?.status === "downloading"}
                       onClick={() => handleChannelChange("prerelease")}
                     >
                       Pré-release (bêta)
