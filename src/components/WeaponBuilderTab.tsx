@@ -708,6 +708,7 @@ export function WeaponBuilderTab({
             ) : (
               builds.map((b) => {
                 const fw = FIREARM_BY_CID.get(b.firearmCid);
+                const thumb = fw ? getItemImageUrl(fw.img) : null;
                 const isSelected = activeBuildId === b.id;
                 return (
                   <div
@@ -716,6 +717,20 @@ export function WeaponBuilderTab({
                     style={{ cursor: "pointer" }}
                     onClick={() => loadSavedBuild(b)}
                   >
+                    <div className="weapon-row-thumb">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={fw ? getItemName(fw) : b.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <Crosshair size={14} style={{ color: "var(--text-muted)" }} />
+                      )}
+                    </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
                         style={{
