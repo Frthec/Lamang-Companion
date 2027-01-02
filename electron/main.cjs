@@ -25,7 +25,7 @@ const GITHUB_OWNER = "Frthec";
 const GITHUB_REPO = "Lamang-Companion";
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
-const GITHUB_API_RELEASES = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=20`;
+const GITHUB_API_RELEASES = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=30`;
 const ALLOWED_WEBVIEW_HOSTS = new Set(["gzwtacmap.com", "www.gzwtacmap.com"]);
 
 let autoUpdater = null;
@@ -1164,10 +1164,83 @@ if (!gotLock) {
 
     const isCurrentPrerelease = /-/.test(app.getVersion());
 
+    const getExpectedMetadataFile = () => {
+      if (process.platform === "linux") {
+        const archSuffix = process.arch === "x64" ? "" : `-${process.arch}`;
+        return `latest-linux${archSuffix}.yml`;
+      }
+      if (process.platform === "darwin") return "latest-mac.yml";
+      return "latest.yml";
+    };
+
+    const fetchTargetGithubRelease = async (channel, requirePlatformMetadata = false) => {
+      const apiUrl = channel === "prerelease" ? GITHUB_API_RELEASES : GITHUB_API_LATEST;
+      const res = await net.fetch(apiUrl, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "Lamang-Companion-Updater",
+        },
+      });
+      if (res.status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(`GitHub HTTP ${res.status}`);
+      }
+
+      let targetRelease = null;
+      if (channel === "prerelease") {
+        const list = await res.json();
+        const candidates = Array.isArray(list)
+          ? list.filter((r) => r && !r.draft && typeof r.tag_name === "string")
+          : [];
+        let pool = candidates;
+        if (requirePlatformMetadata && candidates.length > 0) {
+          const expectedMeta = getExpectedMetadataFile();
+          const withMeta = candidates.filter(
+            (r) => Array.isArray(r.assets) && r.assets.some((a) => a && a.name === expectedMeta),
+          );
+          if (withMeta.length > 0) {
+            pool = withMeta;
+          }
+        }
+        for (const rel of pool) {
+          if (
+            !targetRelease ||
+            compareVersions(rel.tag_name, targetRelease.tag_name) > 0
+          ) {
+            targetRelease = rel;
+          }
+        }
+      } else {
+        targetRelease = await res.json();
+      }
+
+      if (!targetRelease || !targetRelease.tag_name) {
+        return null;
+      }
+
+      const tag = String(targetRelease.tag_name).trim();
+      const version = tag.replace(/^v/i, "");
+      const isPrerelease = Boolean(targetRelease.prerelease) || /-/.test(version);
+      const releaseUrl = isSafeExternalUrl(targetRelease.html_url)
+        ? targetRelease.html_url
+        : `${GITHUB_RELEASES_URL}/tag/${encodeURIComponent(tag)}`;
+
+      return {
+        tag,
+        version,
+        isPrerelease,
+        releaseUrl,
+      };
+    };
+
     const applyUpdaterChannel = (channel) => {
       const normalized = channel === "prerelease" ? "prerelease" : "stable";
       if (canUseNativeUpdater) {
-        autoUpdater.channel = "latest";
+        // Ne pas définir autoUpdater.channel = "latest" : dans electron-updater (GitHubProvider),
+        // une valeur de canal non nulle différente de "alpha"/"beta" filtre toutes les pré-releases
+        // quand allowPrerelease = true et échoue avec ERR_UPDATER_NO_PUBLISHED_VERSIONS.
         autoUpdater.allowPrerelease = normalized === "prerelease";
         // Autorise le retour vers la dernière release stable lorsqu'on quitte une pré-release
         autoUpdater.allowDowngrade =
@@ -1176,14 +1249,20 @@ if (!gotLock) {
       return normalized;
     };
 
+    let activeUpdateCheckPromise = null;
+    let pendingUpdateCheck = null;
+    let resolvedTargetReleaseUrl = "";
+
     onUpdateChannelChanged = (channel) => {
       const normalized = applyUpdaterChannel(channel);
+      resolvedTargetReleaseUrl = "";
       setUpdateState({
         status: "idle",
         channel: normalized,
         latestVersion: undefined,
         isPrerelease: false,
         progress: 0,
+        releaseUrl: GITHUB_RELEASES_URL,
         message:
           normalized === "prerelease"
             ? "Canal Pré-release (bêta) activé."
@@ -1206,7 +1285,7 @@ if (!gotLock) {
       }
 
       autoUpdater.on("checking-for-update", () => {
-        if (isSilentUpdateCheck) return;
+        if (isSilentUpdateCheck || pendingUpdateCheck) return;
         const ch = getConfiguredUpdateChannel();
         setUpdateState({
           status: "checking",
@@ -1219,17 +1298,21 @@ if (!gotLock) {
         });
       });
       autoUpdater.on("update-available", (info) => {
+        if (pendingUpdateCheck) return;
         const ver = info?.version || "";
         const isPre = /-/.test(ver);
         const isDowngrade = Boolean(ver) && compareVersions(ver, app.getVersion()) < 0;
+        const fallbackUrl = ver
+          ? `${GITHUB_RELEASES_URL}/tag/v${ver}`
+          : GITHUB_RELEASES_URL;
         setUpdateState({
           status: "available",
           channel: getConfiguredUpdateChannel(),
           latestVersion: ver,
           isPrerelease: isPre,
-          releaseUrl: ver
-            ? `${GITHUB_RELEASES_URL}/tag/v${ver}`
-            : GITHUB_RELEASES_URL,
+          releaseUrl: isSafeExternalUrl(resolvedTargetReleaseUrl)
+            ? resolvedTargetReleaseUrl
+            : fallbackUrl,
           message: isDowngrade
             ? `Version stable v${ver} disponible (retour en canal Release)`
             : `Nouvelle ${isPre ? "pré-release" : "version"} v${ver} disponible`,
@@ -1237,7 +1320,7 @@ if (!gotLock) {
         });
       });
       autoUpdater.on("update-not-available", (info) => {
-        if (isSilentUpdateCheck) return;
+        if (isSilentUpdateCheck || pendingUpdateCheck) return;
         const ch = getConfiguredUpdateChannel();
         setUpdateState({
           status: "not-available",
@@ -1267,7 +1350,7 @@ if (!gotLock) {
         });
       });
       autoUpdater.on("error", (err) => {
-        if (isSilentUpdateCheck) return;
+        if (isSilentUpdateCheck || pendingUpdateCheck) return;
         setUpdateState({
           status: "error",
           message: err?.message ? String(err.message) : "Erreur lors de la vérification.",
@@ -1289,46 +1372,8 @@ if (!gotLock) {
         });
       }
       try {
-        const apiUrl = channel === "prerelease" ? GITHUB_API_RELEASES : GITHUB_API_LATEST;
-        const res = await net.fetch(apiUrl, {
-          headers: {
-            Accept: "application/vnd.github+json",
-            "User-Agent": "Lamang-Companion-Updater",
-          },
-        });
-        if (res.status === 404) {
-          if (!silent) {
-            setUpdateState({
-              status: "not-available",
-              channel,
-              message: "Aucune release publiée sur GitHub pour l'instant.",
-            });
-          }
-          return updateState;
-        }
-        if (!res.ok) {
-          throw new Error(`GitHub HTTP ${res.status}`);
-        }
-
-        let targetRelease = null;
-        if (channel === "prerelease") {
-          const list = await res.json();
-          const candidates = Array.isArray(list)
-            ? list.filter((r) => r && !r.draft && typeof r.tag_name === "string")
-            : [];
-          for (const rel of candidates) {
-            if (
-              !targetRelease ||
-              compareVersions(rel.tag_name, targetRelease.tag_name) > 0
-            ) {
-              targetRelease = rel;
-            }
-          }
-        } else {
-          targetRelease = await res.json();
-        }
-
-        if (!targetRelease || !targetRelease.tag_name) {
+        const target = await fetchTargetGithubRelease(channel, false);
+        if (!target || !target.version) {
           if (!silent) {
             return setUpdateState({
               status: "not-available",
@@ -1339,11 +1384,7 @@ if (!gotLock) {
           return updateState;
         }
 
-        const latest = String(targetRelease.tag_name || "").replace(/^v/i, "");
-        const isPre = Boolean(targetRelease.prerelease) || /-/.test(latest);
-        const releaseUrl = isSafeExternalUrl(targetRelease.html_url)
-          ? targetRelease.html_url
-          : GITHUB_RELEASES_URL;
+        const { version: latest, isPrerelease: isPre, releaseUrl } = target;
         const cmp = latest ? compareVersions(latest, app.getVersion()) : 0;
         const isSwitchingBackToStable =
           channel === "stable" && isCurrentPrerelease && !isPre && cmp < 0;
@@ -1386,10 +1427,11 @@ if (!gotLock) {
       }
     };
 
-    const runUpdateCheck = async (silent = false) => {
+    const executeUpdateCheck = async (silent = false) => {
       const channel = applyUpdaterChannel(getConfiguredUpdateChannel());
       if (canUseNativeUpdater) {
         isSilentUpdateCheck = silent;
+        resolvedTargetReleaseUrl = "";
         try {
           if (!silent) {
             setUpdateState({
@@ -1401,10 +1443,36 @@ if (!gotLock) {
                   : "Vérification des releases sur GitHub...",
             });
           }
+          // Résout explicitement la release cible par semver (évite l'ordre chronologique du flux Atom
+          // de GitHubProvider si une release stable est publiée après une pré-release plus récente).
+          let usedExplicitFeed = false;
+          try {
+            const resolvedTarget = await fetchTargetGithubRelease(channel, true);
+            if (resolvedTarget && resolvedTarget.tag) {
+              resolvedTargetReleaseUrl = resolvedTarget.releaseUrl;
+              autoUpdater.setFeedURL({
+                provider: "generic",
+                url: `${GITHUB_RELEASES_URL}/download/${encodeURIComponent(resolvedTarget.tag)}`,
+                useMultipleRangeRequest: false,
+              });
+              usedExplicitFeed = true;
+            }
+          } catch {
+            // Repli sur le provider GitHub natif si l'API GitHub est indisponible ou limitée
+          }
+
+          if (!usedExplicitFeed) {
+            autoUpdater.setFeedURL({
+              provider: "github",
+              owner: GITHUB_OWNER,
+              repo: GITHUB_REPO,
+            });
+          }
+
           await autoUpdater.checkForUpdates();
           return updateState;
         } catch (err) {
-          if (!silent) {
+          if (!silent && !pendingUpdateCheck) {
             setUpdateState({
               status: "error",
               channel,
@@ -1417,6 +1485,32 @@ if (!gotLock) {
         }
       }
       return checkViaGithubApi(silent);
+    };
+
+    const runUpdateCheck = async (silent = false) => {
+      if (activeUpdateCheckPromise) {
+        pendingUpdateCheck = {
+          silent: pendingUpdateCheck ? pendingUpdateCheck.silent && silent : silent,
+        };
+        return activeUpdateCheckPromise;
+      }
+      const loop = (async () => {
+        let nextSilent = silent;
+        while (true) {
+          const result = await executeUpdateCheck(nextSilent);
+          if (!pendingUpdateCheck) {
+            return result;
+          }
+          nextSilent = pendingUpdateCheck.silent;
+          pendingUpdateCheck = null;
+        }
+      })().finally(() => {
+        if (activeUpdateCheckPromise === loop) {
+          activeUpdateCheckPromise = null;
+        }
+      });
+      activeUpdateCheckPromise = loop;
+      return loop;
     };
 
     // Vérification silencieuse quelques secondes après le démarrage

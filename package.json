@@ -1,6 +1,6 @@
 {
   "name": "lamang-companion",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Compagnon Gray Zone Warfare : Wiki local, Repère (Hideout), To-Do PvE/PvP, GZW TacMap intégré et Spotlight",
   "license": "GPL-3.0-only",
   "main": "electron/main.cjs",
