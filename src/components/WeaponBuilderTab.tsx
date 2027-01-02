@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  BookMarked,
   BookOpen,
   Check,
   CheckCircle2,
   Copy,
   Crosshair,
   Download,
+  ExternalLink,
   Gauge,
   ListPlus,
   Lock,
+  MapPin,
   Plus,
   RotateCcw,
   Save,
@@ -57,6 +60,11 @@ import {
   type WeaponPart,
   type WeaponSlotDef,
 } from "../data/weaponBuilderEngine";
+import {
+  BLUEPRINT_BY_FIREARM_CID,
+  WEAPON_BLUEPRINTS,
+  type WeaponBlueprintDef,
+} from "../data/weaponBlueprintsData";
 import { normalizeSearch } from "../utils/search";
 import { getGzw, getItemImageUrl } from "../utils/gzwBridge";
 
@@ -64,6 +72,8 @@ interface WeaponBuilderTabProps {
   activeCharacter: CharacterProfile;
   builds: WeaponBuild[];
   onSaveBuilds: (builds: WeaponBuild[]) => void;
+  unlockedBlueprintIds: Set<string>;
+  onToggleBlueprint: (bpId: string) => void;
   onAddTodo: (
     entries: {
       title: string;
@@ -134,6 +144,8 @@ export function WeaponBuilderTab({
   activeCharacter,
   builds,
   onSaveBuilds,
+  unlockedBlueprintIds,
+  onToggleBlueprint,
   onAddTodo,
   onOpenWiki,
   onOpenLightbox,
@@ -148,6 +160,11 @@ export function WeaponBuilderTab({
       FIREARMS.find((f) => f.name.toLowerCase() === "m4a1") || FIREARMS[0],
     [],
   );
+
+  const [armoryView, setArmoryView] = useState<"builder" | "blueprints">("builder");
+  const [bpVendor, setBpVendor] = useState<"ALL" | WeaponBlueprintDef["vendor"]>("ALL");
+  const [bpStatus, setBpStatus] = useState<"ALL" | "locked" | "unlocked">("ALL");
+  const [bpQuery, setBpQuery] = useState("");
 
   const [leftTab, setLeftTab] = useState<"firearms" | "builds">("firearms");
   const [catFilter, setCatFilter] = useState<"ALL" | WeaponCategory>("ALL");
@@ -176,6 +193,27 @@ export function WeaponBuilderTab({
   const [importCode, setImportCode] = useState("");
   const [importError, setImportError] = useState("");
 
+  const unlockedBpCount = useMemo(
+    () => WEAPON_BLUEPRINTS.filter((bp) => unlockedBlueprintIds.has(bp.id)).length,
+    [unlockedBlueprintIds],
+  );
+
+  const filteredBlueprints = useMemo(() => {
+    const q = normalizeSearch(bpQuery.trim());
+    return WEAPON_BLUEPRINTS.filter((bp) => {
+      const unlocked = unlockedBlueprintIds.has(bp.id);
+      if (bpVendor !== "ALL" && bp.vendor !== bpVendor) return false;
+      if (bpStatus === "unlocked" && !unlocked) return false;
+      if (bpStatus === "locked" && unlocked) return false;
+      if (!q) return true;
+      const fw = FIREARM_BY_CID.get(bp.firearmCid);
+      const hay = normalizeSearch(
+        `${bp.bookTitle} ${bp.questTitleFr} ${bp.vendor} ${bp.region} ${bp.grid || ""} ${bp.locationDetails} ${fw?.name || ""} ${fw?.nameFr || ""}`,
+      );
+      return hay.includes(q);
+    });
+  }, [bpVendor, bpStatus, bpQuery, unlockedBlueprintIds]);
+
   const selectFirearm = (fw: WeaponFirearm) => {
     const starter = buildStarterConfiguration(fw.cid);
     setActiveBuildId(null);
@@ -184,6 +222,7 @@ export function WeaponBuilderTab({
     setRootChildren(starter.rootChildren);
     setAmmoCid(starter.ammoCid);
     setPicker(null);
+    setArmoryView("builder");
   };
 
   const loadSavedBuild = (b: WeaponBuild) => {
@@ -550,6 +589,7 @@ export function WeaponBuilderTab({
   };
 
   const heroImg = getItemImageUrl(firearm.img);
+  const activeBlueprint = BLUEPRINT_BY_FIREARM_CID.get(firearm.cid) ?? null;
 
   return (
     <section className="workspace">
@@ -557,37 +597,336 @@ export function WeaponBuilderTab({
         <div className="workspace-title-group">
           <h1 className="workspace-title">Armurerie</h1>
           <span className="workspace-subtitle">
-            {FIREARMS.length} armes • Constructeur modulaire & balistique
+            {FIREARMS.length} armes • {unlockedBpCount}/{WEAPON_BLUEPRINTS.length} plans débloqués
           </span>
         </div>
 
         <div className="workspace-actions">
-          <button
-            className="btn btn-sm"
-            onClick={() => {
-              setImportError("");
-              setImportCode("");
-              setImportOpen(true);
-            }}
-          >
-            <Download size={13} />
-            Importer code
-          </button>
-          <button
-            className="btn btn-sm"
-            onClick={() => setShareOpen(true)}
-            disabled={!stats}
-          >
-            <Share2 size={13} />
-            Partager
-          </button>
-          <button className="btn btn-primary btn-sm" onClick={handleSaveBuild}>
-            <Save size={13} />
-            {activeBuildId ? "Mettre à jour" : "Sauvegarder"}
-          </button>
+          <div className="segmented">
+            <button
+              className={`segmented-btn ${armoryView === "builder" ? "active" : ""}`}
+              onClick={() => setArmoryView("builder")}
+            >
+              <Crosshair size={13} />
+              Constructeur
+            </button>
+            <button
+              className={`segmented-btn ${armoryView === "blueprints" ? "active" : ""}`}
+              onClick={() => setArmoryView("blueprints")}
+            >
+              <BookMarked size={13} style={{ color: "#f4954c" }} />
+              Livres orange ({unlockedBpCount}/{WEAPON_BLUEPRINTS.length})
+            </button>
+          </div>
+
+          {armoryView === "builder" && (
+            <>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setImportError("");
+                  setImportCode("");
+                  setImportOpen(true);
+                }}
+              >
+                <Download size={13} />
+                Importer code
+              </button>
+              <button
+                className="btn btn-sm"
+                onClick={() => setShareOpen(true)}
+                disabled={!stats}
+              >
+                <Share2 size={13} />
+                Partager
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={handleSaveBuild}>
+                <Save size={13} />
+                {activeBuildId ? "Mettre à jour" : "Sauvegarder"}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
+      {armoryView === "blueprints" ? (
+        <div className="scroll-body">
+          <div className="detail-card" style={{ marginBottom: 16 }}>
+            <div className="detail-card-head">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div className="blueprint-book-icon">
+                  <BookMarked size={16} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>
+                    Livres orange — Plans d'armes Range &amp; Rifle ({activeCharacter.name})
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    Ramasse le magazine orange sur le terrain et livre-le au marchand pour débloquer définitivement l'achat du plan d'arme (et de son chargeur) dès le Rang 1.
+                  </div>
+                </div>
+              </div>
+              <span className="tag tag-orange mono">
+                {unlockedBpCount} / {WEAPON_BLUEPRINTS.length} débloqués
+              </span>
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill emerald"
+                style={{
+                  width: `${Math.round((unlockedBpCount / WEAPON_BLUEPRINTS.length) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="filter-toolbar">
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div className="segmented">
+                {(["ALL", "Gunny", "Banshee", "Artisan", "Vulture"] as const).map((v) => (
+                  <button
+                    key={v}
+                    className={`segmented-btn ${bpVendor === v ? "active" : ""}`}
+                    onClick={() => setBpVendor(v)}
+                  >
+                    {v === "ALL" ? "Tous les marchands" : v}
+                  </button>
+                ))}
+              </div>
+
+              <div className="segmented">
+                <button
+                  className={`segmented-btn ${bpStatus === "ALL" ? "active" : ""}`}
+                  onClick={() => setBpStatus("ALL")}
+                >
+                  Tous
+                </button>
+                <button
+                  className={`segmented-btn ${bpStatus === "locked" ? "active" : ""}`}
+                  onClick={() => setBpStatus("locked")}
+                >
+                  À trouver
+                </button>
+                <button
+                  className={`segmented-btn ${bpStatus === "unlocked" ? "active" : ""}`}
+                  onClick={() => setBpStatus("unlocked")}
+                >
+                  Débloqués
+                </button>
+              </div>
+            </div>
+
+            <div className="search-box" style={{ width: 250 }}>
+              <Search size={14} className="search-box-icon" />
+              <input
+                type="text"
+                className="field-input"
+                placeholder="Arme, marchand, zone..."
+                value={bpQuery}
+                onChange={(e) => setBpQuery(e.target.value)}
+              />
+              {bpQuery && (
+                <button className="search-box-clear" onClick={() => setBpQuery("")}>
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredBlueprints.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">
+                <BookMarked size={22} />
+              </div>
+              <h3>Aucun plan trouvé</h3>
+              <p>Essaie un autre marchand ou réinitialise ta recherche.</p>
+            </div>
+          ) : (
+            <div className="blueprint-grid">
+              {filteredBlueprints.map((bp) => {
+                const fw = FIREARM_BY_CID.get(bp.firearmCid);
+                const thumb = fw ? getItemImageUrl(fw.img) : null;
+                const isUnlocked = unlockedBlueprintIds.has(bp.id);
+
+                return (
+                  <div
+                    key={bp.id}
+                    className={`blueprint-card ${isUnlocked ? "unlocked" : ""}`}
+                  >
+                    <div className="blueprint-card-top">
+                      <div
+                        className="blueprint-thumb"
+                        onClick={() => {
+                          if (thumb && fw) {
+                            onOpenLightbox({ src: thumb, alt: getItemName(fw) });
+                          }
+                        }}
+                        title="Cliquer pour agrandir"
+                      >
+                        {thumb ? (
+                          <img src={thumb} alt={fw ? getItemName(fw) : bp.bookTitle} loading="lazy" />
+                        ) : (
+                          <Crosshair size={18} style={{ color: "var(--text-muted)" }} />
+                        )}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginBottom: 4 }}>
+                          <span className="tag tag-orange" style={{ fontSize: 10 }}>
+                            <BookMarked size={10} />
+                            {bp.bookTitle}
+                          </span>
+                          <span className="tag" style={{ fontSize: 10 }}>
+                            {bp.vendor} R.{bp.vendorRank}
+                          </span>
+                          {fw && (
+                            <span className="tag mono" style={{ fontSize: 10 }}>
+                              {getCaliberLabel(fw.cal)}
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: "var(--font-display)",
+                            fontWeight: 700,
+                            fontSize: 14.5,
+                            color: "var(--text-primary)",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {fw ? getItemName(fw) : bp.questTitleFr}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                          Quête : {bp.questTitleFr}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className={`check-box ${isUnlocked ? "checked" : ""}`}
+                        onClick={() => onToggleBlueprint(bp.id)}
+                        title={
+                          isUnlocked
+                            ? "Marquer comme non débloqué"
+                            : "Marquer ce plan comme débloqué"
+                        }
+                        aria-label={`Basculer ${bp.bookTitle}`}
+                      >
+                        {isUnlocked && <Check size={12} strokeWidth={3} />}
+                      </button>
+                    </div>
+
+                    <div className="blueprint-card-body">
+                      <div className="blueprint-loc-box">
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 600, color: "var(--text-primary)" }}>
+                            <MapPin size={12} style={{ color: "#f4954c" }} />
+                            {bp.region}
+                          </span>
+                          {bp.grid && (
+                            <span className="tag mono" style={{ fontSize: 10 }}>
+                              {bp.grid}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ lineHeight: 1.45 }}>{bp.locationDetails}</div>
+                      </div>
+
+                      {bp.unlocksMag && (
+                        <div style={{ fontSize: 11.5, color: "var(--emerald)" }}>
+                          + Débloque aussi : <strong>{bp.unlocksMag}</strong>
+                        </div>
+                      )}
+
+                      {bp.previewImages && bp.previewImages.length > 0 && (
+                        <div className="blueprint-photos">
+                          {bp.previewImages.map((ph) => {
+                            const url = getItemImageUrl(ph.file);
+                            if (!url) return null;
+                            return (
+                              <button
+                                key={ph.file}
+                                type="button"
+                                className="blueprint-photo-btn"
+                                onClick={() =>
+                                  onOpenLightbox({
+                                    src: url,
+                                    alt: `${bp.bookTitle} — ${ph.label}`,
+                                  })
+                                }
+                              >
+                                <img
+                                  src={url}
+                                  alt={ph.label}
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    (e.currentTarget.parentElement as HTMLElement).style.display = "none";
+                                  }}
+                                />
+                                <span>{ph.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="blueprint-card-foot">
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        {fw && (
+                          <button
+                            className="btn btn-primary btn-xs"
+                            onClick={() => selectFirearm(fw)}
+                          >
+                            <Crosshair size={12} />
+                            Configurer
+                          </button>
+                        )}
+                        {bp.wikiQuestPath && (
+                          <button
+                            className="btn btn-xs"
+                            onClick={() => onOpenWiki(bp.wikiQuestPath!)}
+                          >
+                            <BookOpen size={12} />
+                            Guide Wiki
+                          </button>
+                        )}
+                        <button
+                          className="btn btn-xs"
+                          onClick={() => gzw.openExternal(bp.tacMapUrl)}
+                          title="Voir sur GZW TacMap"
+                        >
+                          <ExternalLink size={12} />
+                          TacMap
+                        </button>
+                      </div>
+
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        onClick={() =>
+                          onAddTodo([
+                            {
+                              title: `${bp.bookTitle} (${bp.region}${bp.grid ? ` ${bp.grid}` : ""})`,
+                              qty: 1,
+                              sourceLabel: `Plan ${bp.vendor} R.${bp.vendorRank}`,
+                              category: "Armurerie",
+                            },
+                          ])
+                        }
+                      >
+                        <ListPlus size={12} />
+                        To-Do
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="armory-layout">
         {/* LEFT: Arsenal & Saved Builds */}
         <aside className="armory-col-left">
@@ -884,6 +1223,68 @@ export function WeaponBuilderTab({
                 </div>
               </div>
             </div>
+
+            {activeBlueprint && (
+              <div
+                className={`blueprint-callout ${
+                  unlockedBlueprintIds.has(activeBlueprint.id) ? "unlocked" : ""
+                }`}
+              >
+                <div className="blueprint-callout-main">
+                  <div className="blueprint-book-icon">
+                    <BookMarked size={15} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 12.5 }}>
+                        Livre orange : {activeBlueprint.bookTitle}
+                      </strong>
+                      <span className="tag tag-orange" style={{ fontSize: 10 }}>
+                        {activeBlueprint.vendor} R.{activeBlueprint.vendorRank}
+                      </span>
+                      <span className="tag" style={{ fontSize: 10 }}>
+                        <MapPin size={10} /> {activeBlueprint.region}
+                        {activeBlueprint.grid ? ` (${activeBlueprint.grid})` : ""}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                      {activeBlueprint.locationDetails}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    className={`btn btn-xs ${
+                      unlockedBlueprintIds.has(activeBlueprint.id)
+                        ? "btn-emerald"
+                        : ""
+                    }`}
+                    onClick={() => onToggleBlueprint(activeBlueprint.id)}
+                  >
+                    <Check size={12} />
+                    {unlockedBlueprintIds.has(activeBlueprint.id)
+                      ? "Plan débloqué"
+                      : "Marquer débloqué"}
+                  </button>
+                  {activeBlueprint.wikiQuestPath && (
+                    <button
+                      className="btn btn-xs"
+                      onClick={() => onOpenWiki(activeBlueprint.wikiQuestPath!)}
+                    >
+                      <BookOpen size={12} />
+                      Guide
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-xs"
+                    onClick={() => setArmoryView("blueprints")}
+                  >
+                    Tous les livres
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Ammo Selection Strip */}
@@ -1143,6 +1544,7 @@ export function WeaponBuilderTab({
           )}
         </aside>
       </div>
+      )}
 
       {/* Part Picker Modal */}
       {picker && (

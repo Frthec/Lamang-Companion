@@ -848,6 +848,20 @@ function MainApp() {
             activeCharacter={activeCharacter}
             builds={weaponBuilds}
             onSaveBuilds={persistWeaponBuilds}
+            unlockedBlueprintIds={
+              new Set(productionQuests[activeCharacter.id] || [])
+            }
+            onToggleBlueprint={(bpId) => {
+              const prev = productionQuests[activeCharacter.id] || [];
+              const exists = prev.includes(bpId);
+              const nextList = exists
+                ? prev.filter((id) => id !== bpId)
+                : [...prev, bpId];
+              persistProductionQuests({
+                ...productionQuests,
+                [activeCharacter.id]: nextList,
+              });
+            }}
             onAddTodo={addItemsToTodo}
             onOpenWiki={openWikiByQuery}
             onOpenLightbox={setLightbox}
