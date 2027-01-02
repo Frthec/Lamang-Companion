@@ -1534,7 +1534,7 @@ export function formatBuildTextSummary(
   );
   if (stats.loudnessReduction !== 0) {
     lines.push(
-      `• Son : ${formatSignedPercent(stats.loudnessReduction)} (~${stats.effectiveNoiseDb} dB)`,
+      `• Réduction sonore : ${formatSignedPercent(stats.loudnessReduction)}`,
     );
   }
   if (stats.ammo) {

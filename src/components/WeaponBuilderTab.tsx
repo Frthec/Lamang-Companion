@@ -1009,17 +1009,28 @@ export function WeaponBuilderTab({
                 <div className="stat-bar-row">
                   <div className="stat-bar-head">
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                      <Volume2 size={12} /> Signature sonore
+                      <Volume2 size={12} /> Réduction sonore
                     </span>
-                    <strong>
-                      ~{stats.effectiveNoiseDb} dB ({formatSignedPercent(stats.loudnessReduction)})
+                    <strong
+                      style={
+                        stats.loudnessReduction < 0
+                          ? { color: "var(--emerald)" }
+                          : undefined
+                      }
+                    >
+                      {formatSignedPercent(stats.loudnessReduction)}
                     </strong>
                   </div>
                   <div className="progress-track">
                     <div
-                      className="progress-fill cyan"
+                      className={`progress-fill ${
+                        stats.loudnessReduction < 0 ? "emerald" : "cyan"
+                      }`}
                       style={{
-                        width: `${Math.min(100, Math.round((stats.effectiveNoiseDb / 170) * 100))}%`,
+                        width: `${Math.min(
+                          100,
+                          Math.round((Math.max(0, -stats.loudnessReduction) / 60) * 100),
+                        )}%`,
                       }}
                     />
                   </div>
