@@ -128,6 +128,13 @@ function renderPartStatTags(part: WeaponPart) {
       label: `${formatSignedPercent(s.loud)} Son`,
       tone: s.loud < 0 ? "emerald" : "crimson",
     });
+  if (s.reload) {
+    const reloadBonus = -s.reload;
+    tags.push({
+      label: `${formatSignedPercent(reloadBonus)} Rechargement`,
+      tone: reloadBonus > 0 ? "emerald" : "crimson",
+    });
+  }
   if (s.cap) tags.push({ label: `${s.cap} coups`, tone: "cyan" });
   if (s.zMin || s.zMax || s.zLvl) {
     const zoom = s.zLvl
@@ -1466,6 +1473,21 @@ export function WeaponBuilderTab({
                     <span>Capacité chargeur</span>
                     <strong>{stats.capacity > 0 ? `${stats.capacity} coups` : "—"}</strong>
                   </div>
+                  {stats.reloadSpeed !== 0 && (
+                    <div className="stat-bar-head">
+                      <span>Vitesse de rechargement</span>
+                      <strong
+                        style={{
+                          color:
+                            -stats.reloadSpeed > 0
+                              ? "var(--emerald)"
+                              : "var(--crimson)",
+                        }}
+                      >
+                        {formatSignedPercent(-stats.reloadSpeed)}
+                      </strong>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1499,7 +1521,9 @@ export function WeaponBuilderTab({
                 <h3 className="telemetry-block-title">
                   <span>Coût & Marchands</span>
                   <span className="mono" style={{ color: "var(--emerald)", fontSize: 13 }}>
-                    {formatUsdPrice(stats.totalPrice)}
+                    {formatUsdPrice(
+                      activeBlueprint?.blueprintPrice ?? stats.totalPrice,
+                    )}
                   </span>
                 </h3>
 
@@ -1508,30 +1532,37 @@ export function WeaponBuilderTab({
                   <span className="mono">{formatUsdPrice(stats.totalSellValue)}</span>
                 </div>
 
-                {stats.vendorRequirements.map((v) => (
-                  <div
-                    key={v.vendor}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      padding: "6px 8px",
-                      borderRadius: "var(--radius-xs)",
-                      background: "var(--bg-inset)",
-                      fontSize: 12,
-                    }}
-                  >
-                    <span>
-                      <strong>{v.vendor}</strong>{" "}
-                      <span className="tag" style={{ fontSize: 10 }}>
-                        Rang {v.maxRank}
+                {stats.vendorRequirements.map((v) => {
+                  const isBlueprintVendor =
+                    Boolean(activeBlueprint?.blueprintPrice) &&
+                    v.vendor === activeBlueprint?.vendor;
+                  return (
+                    <div
+                      key={v.vendor}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "6px 8px",
+                        borderRadius: "var(--radius-xs)",
+                        background: "var(--bg-inset)",
+                        fontSize: 12,
+                      }}
+                    >
+                      <span>
+                        <strong>{v.vendor}</strong>{" "}
+                        <span className="tag" style={{ fontSize: 10 }}>
+                          Rang {v.maxRank}
+                        </span>
                       </span>
-                    </span>
-                    <span className="mono" style={{ color: "var(--text-secondary)" }}>
-                      {formatUsdPrice(v.totalCost)} ({v.itemCount})
-                    </span>
-                  </div>
-                ))}
+                      <span className="mono" style={{ color: "var(--text-secondary)" }}>
+                        {isBlueprintVendor
+                          ? `${formatUsdPrice(activeBlueprint!.blueprintPrice!)} (Plan)`
+                          : `${formatUsdPrice(v.totalCost)} (${v.itemCount})`}
+                      </span>
+                    </div>
+                  );
+                })}
 
                 {stats.lootOnlyItems.length > 0 && (
                   <div style={{ fontSize: 11.5, color: "var(--ochre)" }}>

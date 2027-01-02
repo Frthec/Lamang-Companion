@@ -23,6 +23,8 @@ export interface WeaponBlueprintDef {
   wikiQuestPath?: string;
   /** Lien direct vers GZW TacMap */
   tacMapUrl: string;
+  /** Prix réel du plan complet chez le marchand (USD) */
+  blueprintPrice?: number;
   /** Photos d'emplacement disponibles dans wiki/images/ */
   previewImages?: { file: string; label: string }[];
 }
@@ -35,6 +37,7 @@ export const WEAPON_BLUEPRINTS: WeaponBlueprintDef[] = [
     questTitleFr: "Caméléon - AK-308 (HT)",
     vendor: "Vulture",
     vendorRank: 1,
+    blueprintPrice: 49824,
     unlocksMag: "Chargeur AK-308 7.62×51mm 20 coups (Hunter Team)",
     region: "Fort Narith",
     grid: "143, 129",
