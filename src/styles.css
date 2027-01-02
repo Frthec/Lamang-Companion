@@ -2472,28 +2472,57 @@ a:hover {
   gap: 7px;
 }
 
+.weapon-name-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 13, 16, 0.45);
+  padding: 2px 6px 2px 10px;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.weapon-name-field:hover {
+  border-color: var(--border-default);
+}
+
+.weapon-name-field:focus-within {
+  background: var(--bg-inset);
+  border-color: var(--accent);
+}
+
 .weapon-name-input {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.025em;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  padding: 2px 6px;
-  margin-left: -6px;
+  border: none;
+  padding: 3px 0;
   color: var(--text-primary);
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   outline: none;
 }
 
-.weapon-name-input:hover {
-  border-color: var(--border-subtle);
+.weapon-name-edit-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background var(--t-fast), color var(--t-fast);
 }
 
-.weapon-name-input:focus {
-  background: var(--bg-inset);
-  border-color: var(--accent);
+.weapon-name-edit-btn:hover,
+.weapon-name-field:focus-within .weapon-name-edit-btn {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .ammo-strip {
@@ -2527,6 +2556,15 @@ a:hover {
 
 .slot-row:hover {
   border-color: var(--border-default);
+}
+
+.slot-row.clickable {
+  cursor: pointer;
+}
+
+.slot-row.clickable:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface-2);
 }
 
 .slot-row.missing-critical {

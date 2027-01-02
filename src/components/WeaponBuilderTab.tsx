@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -17,6 +17,7 @@ import {
   Search,
   Share2,
   Sparkles,
+  SquarePen,
   Trash2,
   Volume2,
   X,
@@ -156,6 +157,7 @@ export function WeaponBuilderTab({
   const [activeBuildId, setActiveBuildId] = useState<string | null>(null);
   const [firearmCid, setFirearmCid] = useState<number>(defaultFirearm.cid);
   const [buildName, setBuildName] = useState<string>(getItemName(defaultFirearm));
+  const buildNameInputRef = useRef<HTMLInputElement | null>(null);
   const [rootChildren, setRootChildren] = useState<Record<string, BuildNode>>(
     () => buildStarterConfiguration(defaultFirearm.cid).rootChildren,
   );
@@ -384,20 +386,42 @@ export function WeaponBuilderTab({
       const imgUrl = part ? getItemImageUrl(part.img) : null;
       const partStatTags = part ? renderPartStatTags(part) : [];
 
+      const openSlotPicker = () => {
+        if (isWelded) return;
+        setPickerQuery("");
+        setPicker({
+          path,
+          slot: sl,
+          parentName,
+          currentPartCid: part ? part.cid : null,
+        });
+      };
+
       return (
         <React.Fragment key={pathKey}>
           <div
-            className={`slot-row ${isMissingCritical ? "missing-critical" : ""}`}
+            className={`slot-row ${!isWelded ? "clickable" : ""} ${
+              isMissingCritical ? "missing-critical" : ""
+            }`}
             style={{ marginLeft: depth * 18 }}
+            onClick={openSlotPicker}
+            title={
+              !isWelded
+                ? part
+                  ? "Cliquer pour changer cet accessoire"
+                  : "Cliquer pour monter un accessoire"
+                : undefined
+            }
           >
             <div
               className="slot-thumb"
-              onClick={() => {
+              onClick={(e) => {
                 if (imgUrl && part) {
+                  e.stopPropagation();
                   onOpenLightbox({ src: imgUrl, alt: getItemName(part) });
                 }
               }}
-              style={{ cursor: imgUrl ? "zoom-in" : "default" }}
+              style={{ cursor: imgUrl ? "zoom-in" : !isWelded ? "pointer" : "default" }}
             >
               {imgUrl ? (
                 <img
@@ -472,7 +496,10 @@ export function WeaponBuilderTab({
               {part && (
                 <button
                   className="btn btn-ghost btn-icon btn-xs"
-                  onClick={() => onOpenWiki(part.wiki || part.name)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenWiki(part.wiki || part.name);
+                  }}
                   title="Ouvrir dans le Wiki"
                 >
                   <BookOpen size={13} />
@@ -482,14 +509,9 @@ export function WeaponBuilderTab({
                 <>
                   <button
                     className={`btn btn-xs ${part ? "" : "btn-primary"}`}
-                    onClick={() => {
-                      setPickerQuery("");
-                      setPicker({
-                        path,
-                        slot: sl,
-                        parentName,
-                        currentPartCid: part ? part.cid : null,
-                      });
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openSlotPicker();
                     }}
                   >
                     {part ? "Changer" : "Monter"}
@@ -497,7 +519,10 @@ export function WeaponBuilderTab({
                   {part && (
                     <button
                       className="btn btn-ghost btn-icon btn-xs"
-                      onClick={() => handleEquipPart(path, null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEquipPart(path, null);
+                      }}
                       title="Retirer cette pièce"
                     >
                       <X size={13} />
@@ -761,14 +786,29 @@ export function WeaponBuilderTab({
                     ))}
                 </div>
 
-                <input
-                  type="text"
-                  className="weapon-name-input"
-                  value={buildName}
-                  onChange={(e) => setBuildName(e.target.value)}
-                  aria-label="Nom du build"
-                  placeholder="Nom de la configuration..."
-                />
+                <div className="weapon-name-field">
+                  <input
+                    ref={buildNameInputRef}
+                    type="text"
+                    className="weapon-name-input"
+                    value={buildName}
+                    onChange={(e) => setBuildName(e.target.value)}
+                    aria-label="Nom du build"
+                    placeholder="Nom de la configuration..."
+                  />
+                  <button
+                    type="button"
+                    className="weapon-name-edit-btn"
+                    onClick={() => {
+                      buildNameInputRef.current?.focus();
+                      buildNameInputRef.current?.select();
+                    }}
+                    title="Renommer le build"
+                    aria-label="Renommer le build"
+                  >
+                    <SquarePen size={15} />
+                  </button>
+                </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <button
