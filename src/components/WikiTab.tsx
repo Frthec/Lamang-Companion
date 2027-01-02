@@ -281,25 +281,23 @@ export function WikiTab({
               )}
             </div>
 
-            <div className="chip-row">
-              <button
-                className={`chip ${category === "ALL" ? "active" : ""}`}
-                onClick={() => setCategory("ALL")}
-              >
-                <span>Tout</span>
-                <span className="chip-count">{entries.length}</span>
-              </button>
+            <select
+              className="field-select"
+              style={{ width: "100%" }}
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                listRef.current?.scrollTo({ top: 0 });
+              }}
+              aria-label="Filtrer par catégorie"
+            >
+              <option value="ALL">Toutes les catégories ({entries.length})</option>
               {categories.map(([cat, count]) => (
-                <button
-                  key={cat}
-                  className={`chip ${category === cat ? "active" : ""}`}
-                  onClick={() => setCategory(cat)}
-                >
-                  <span>{cat}</span>
-                  <span className="chip-count">{count}</span>
-                </button>
+                <option key={cat} value={cat}>
+                  {cat} ({count})
+                </option>
               ))}
-            </div>
+            </select>
 
             <div className="wiki-meta-row">
               <span>

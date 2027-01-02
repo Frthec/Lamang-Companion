@@ -604,23 +604,27 @@ export function WeaponBuilderTab({
                     </button>
                   )}
                 </div>
-                <div className="chip-row">
-                  <button
-                    className={`chip ${catFilter === "ALL" ? "active" : ""}`}
-                    onClick={() => setCatFilter("ALL")}
-                  >
-                    Tout
-                  </button>
-                  {WEAPON_CATEGORY_ORDER.map((cat) => (
-                    <button
-                      key={cat}
-                      className={`chip ${catFilter === cat ? "active" : ""}`}
-                      onClick={() => setCatFilter(cat)}
-                    >
-                      {WEAPON_CATEGORY_LABELS[cat].split(" /")[0]}
-                    </button>
-                  ))}
-                </div>
+                <select
+                  className="field-select"
+                  style={{ width: "100%" }}
+                  value={catFilter}
+                  onChange={(e) =>
+                    setCatFilter(e.target.value as "ALL" | WeaponCategory)
+                  }
+                  aria-label="Filtrer par catégorie d'arme"
+                >
+                  <option value="ALL">
+                    Toutes les catégories ({FIREARMS.length})
+                  </option>
+                  {WEAPON_CATEGORY_ORDER.map((cat) => {
+                    const count = FIREARMS.filter((f) => f.cat === cat).length;
+                    return (
+                      <option key={cat} value={cat}>
+                        {WEAPON_CATEGORY_LABELS[cat]} ({count})
+                      </option>
+                    );
+                  })}
+                </select>
               </>
             )}
           </div>
